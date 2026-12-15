@@ -204,6 +204,18 @@ Deno.test("linkified URLs stop before non-ASCII text", () => {
   );
 });
 
+Deno.test("heading IDs omit double quotes but preserve apostrophes", () => {
+  const html = render(
+    parse(
+      '## 3 关于"用 AI 做"这件事怎么说\n\n## 第二类：针对开发者的"面试投毒"\n\n## Don\'t',
+    ),
+    {},
+  ).value;
+  check(html, '<section id="3-关于用-AI-做这件事怎么说">');
+  check(html, '<section id="第二类：针对开发者的面试投毒">');
+  check(html, '<section id="Don\'t">');
+});
+
 Deno.test("heading IDs are unique and metadata uses plain text", () => {
   const ctx = { title: "", summary: "" };
   const html = render(

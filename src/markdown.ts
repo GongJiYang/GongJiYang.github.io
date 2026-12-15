@@ -116,7 +116,10 @@ function plain(tokens: Token[]): string {
 }
 
 function slug(text: string): string {
-  return text.replace(/[\][~!@#$%^&*(){}`,.<>\\|=+/?\s]+/g, " ").trim()
+  return text.replaceAll('"', "").replace(
+    /[\][~!@#$%^&*(){}`,.<>\\|=+/?\s]+/g,
+    " ",
+  ).trim()
     .replace(/ +/g, "-");
 }
 
