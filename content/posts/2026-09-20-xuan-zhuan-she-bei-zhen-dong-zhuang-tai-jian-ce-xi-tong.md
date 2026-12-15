@@ -1,5 +1,6 @@
 ---
 tags: 创业
+typora-copy-images-to: ../assets
 ---
 
 # 量化模型的可靠性变化

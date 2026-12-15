@@ -1,5 +1,6 @@
 ---
 tags: cool
+typora-copy-images-to: ../assets
 ---
 
 # forecasting-tools

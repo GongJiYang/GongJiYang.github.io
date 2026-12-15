@@ -1,5 +1,6 @@
 ---
 tags: Plan
+typora-copy-images-to: ../assets
 ---
 
 # 关于如何学习大模型

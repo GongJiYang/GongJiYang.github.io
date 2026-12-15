@@ -47,7 +47,7 @@ tags:
 
 ### 插入图片
 
-Typora 已设置为使用相对路径，并把粘贴的本地图片复制到 `content/assets`。文章中的
+新文章自带 `typora-copy-images-to: ../assets`。万一图片仍落在本机路径，自动发布会在发布前把它复制进 `content/assets` 并改好路径。文章中的
 `../assets/image.png` 会在构建时转换为网站路径 `/assets/image.png`。
 
 ### 保存和上传

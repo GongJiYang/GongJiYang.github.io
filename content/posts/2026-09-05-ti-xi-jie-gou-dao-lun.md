@@ -1,5 +1,6 @@
 ---
 tags: 体系结构导论
+typora-copy-images-to: ../assets
 ---
 
 # 体系结构导论

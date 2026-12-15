@@ -266,7 +266,7 @@ export type Post = {
   tags: string[];
 };
 
-function post_source(
+export function post_source(
   source: string,
 ): { body: string; tags: string[]; deleted: boolean } {
   const frontmatter = source.match(
