@@ -56,24 +56,31 @@ export async function localize_images(
     target: string;
     path: string;
   }[] = [];
-  const regex =
-    /!\[[^\]\n]*\]\(\s*(?:<([^>\n]+)>|([^\n)]+?))(?:\s+[^)]*)?\s*\)|<img\b[^>]*?\bsrc\s*=\s*(["'])(.*?)\3[^>]*>/gi;
-  for (const match of visible.matchAll(regex)) {
+  const markdown = /!\[[^\]\n]*\]\([^\n]*\)/g;
+  for (const match of visible.matchAll(markdown)) {
     const full = match[0];
-    let target: string;
-    let start: number;
-    let end: number;
-    if (full.startsWith("<img")) {
-      target = match[4];
-      const relative = full.indexOf(target);
-      start = match.index! + relative;
-      end = start + target.length;
-    } else {
-      target = match[1] ?? match[2];
-      const relative = full.indexOf(target);
-      start = match.index! + relative;
-      end = start + target.length;
+    const open = full.indexOf("(");
+    const body = full.slice(open + 1, -1).trim();
+    const angle = body.startsWith("<") && body.endsWith(">");
+    let target = angle ? body.slice(1, -1) : body;
+    if (!angle) {
+      const title = target.match(
+        /^(.*?)(?:\s+(?:"[^\"]*"|'[^']*'|\([^)]*\)))$/,
+      );
+      if (title) target = title[1];
     }
+    const relative = full.indexOf(target, open + 1);
+    const start = match.index! + relative;
+    const end = start + target.length;
+    const path = decodeTarget(target);
+    if (path) replacements.push({ start, end, target, path });
+  }
+  const html = /<img\b[^>]*?\bsrc\s*=\s*(["'])(.*?)\1[^>]*>/gi;
+  for (const match of visible.matchAll(html)) {
+    const target = match[2];
+    const relative = match[0].indexOf(target);
+    const start = match.index! + relative;
+    const end = start + target.length;
     const path = decodeTarget(target);
     if (path) replacements.push({ start, end, target, path });
   }
