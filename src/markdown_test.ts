@@ -57,10 +57,21 @@ Deno.test("nested sections close before the next peer heading", () => {
   }
 });
 
+Deno.test("standalone images keep their alt text", () => {
+  const html = render(parse("![截屏 a](../assets/x.png)"), {}).value;
+  check(html, 'alt="截屏 a"');
+});
+
 Deno.test("standalone images become figures with asset paths", () => {
   const html = render(parse("![a](../assets/x.png)"), {}).value;
   check(html, "<figure>");
   check(html, 'src="/assets/x.png"');
+});
+
+Deno.test("images in list items are not wrapped in figures", () => {
+  const html = render(parse("- ![b](../assets/y.png)\n- c"), {}).value;
+  check(html, "<figure>", false);
+  check(html, 'src="/assets/y.png"');
 });
 
 Deno.test("image destinations accept spaces with or without angle brackets", () => {

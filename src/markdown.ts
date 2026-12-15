@@ -14,6 +14,24 @@ const md = new MarkdownIt({
   typographer: false,
 });
 
+const defaultImage = md.renderer.rules.image;
+md.renderer.rules.image = (
+  tokens: Token[],
+  idx: number,
+  options: typeof md.options,
+  env: unknown,
+  self: Parameters<typeof defaultImage>[4],
+) => {
+  const image = tokens[idx];
+  let src = image.attrGet("src") ?? "";
+  if (src.startsWith("../assets/")) src = `/assets/${src.slice(10)}`;
+  try {
+    src = decodeURI(src);
+  } catch { /* Keep malformed URI text unchanged. */ }
+  image.attrSet("src", src.replaceAll(" ", "%20"));
+  return defaultImage!(tokens, idx, options, env, self);
+};
+
 function protectImageSpaces(source: string): string {
   const protectedParts: string[] = [];
   const nul = String.fromCharCode(0);
@@ -74,28 +92,6 @@ function slug(text: string): string {
 
 export function render(tokens: Token[], ctx: RenderCtx): HtmlString {
   const env = (tokens as TokenList).env ?? {};
-  md.renderer.rules.image = (
-    imageTokens: Token[],
-    idx: number,
-    options: typeof md.options,
-    _env: unknown,
-    self: {
-      renderToken: (
-        tokens: Token[],
-        index: number,
-        options: typeof md.options,
-      ) => string;
-    },
-  ) => {
-    const image = imageTokens[idx];
-    let src = image.attrGet("src") ?? "";
-    if (src.startsWith("../assets/")) src = `/assets/${src.slice(10)}`;
-    try {
-      src = decodeURI(src);
-    } catch { /* Keep malformed URI text unchanged. */ }
-    image.attrSet("src", src.replaceAll(" ", "%20"));
-    return self.renderToken(imageTokens, idx, options);
-  };
   let out = "";
   const sections: number[] = [];
   const ids = new Set<string>();
@@ -141,7 +137,8 @@ export function render(tokens: Token[], ctx: RenderCtx): HtmlString {
     if (t.type === "paragraph_open") {
       const inline = tokens[i + 1];
       if (
-        inline.children?.length === 1 && inline.children[0].type === "image"
+        !t.hidden && inline.children?.length === 1 &&
+        inline.children[0].type === "image"
       ) {
         out += `<figure>${
           md.renderer.renderInline(inline.children, md.options, env)
