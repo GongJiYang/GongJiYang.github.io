@@ -14,6 +14,35 @@ const md = new MarkdownIt({
   typographer: false,
 });
 
+md.core.ruler.after(
+  "linkify",
+  "ascii_linkify_end",
+  (state: { tokens: Token[] }) => {
+    for (const token of state.tokens) {
+      for (const child of token.children ?? []) {
+        if (child.type !== "link_open" || child.markup !== "linkify") continue;
+        const textIndex = token.children!.indexOf(child) + 1;
+        const text = token.children![textIndex];
+        if (text.type !== "text") continue;
+        let asciiLength = 0;
+        while (
+          asciiLength < text.content.length &&
+          text.content.charCodeAt(asciiLength) <= 0x7f
+        ) asciiLength++;
+        if (asciiLength === text.content.length) continue;
+        const match = text.content.slice(0, asciiLength);
+        const remainder = text.content.slice(match.length);
+        text.content = match;
+        child.attrSet("href", child.attrGet("href")!.slice(0, match.length));
+        token.children!.splice(textIndex + 2, 0, {
+          ...text,
+          content: remainder,
+        });
+      }
+    }
+  },
+);
+
 const defaultImage = md.renderer.rules.image;
 md.renderer.rules.image = (
   tokens: Token[],
@@ -87,7 +116,8 @@ function plain(tokens: Token[]): string {
 }
 
 function slug(text: string): string {
-  return text.trim().replace(/[\p{P}\p{S}\s]+/gu, "-").replace(/^-+|-+$/g, "");
+  return text.replace(/[\][~!@#$%^&*(){}`,.<>\\|=+/?\s]+/g, " ").trim()
+    .replace(/ +/g, "-");
 }
 
 export function render(tokens: Token[], ctx: RenderCtx): HtmlString {
@@ -120,10 +150,10 @@ export function render(tokens: Token[], ctx: RenderCtx): HtmlString {
           out += "</section>\n";
         }
         const base = slug(text);
-        let count = 0, id = base;
-        while (ids.has(id)) {
-          count++;
-          id = `${base}-${count}`;
+        let id = base || "s";
+        let count = 1;
+        while (!base || ids.has(id)) {
+          id = `${base || "s"}-${count++}`;
         }
         ids.add(id);
         sections.push(level);

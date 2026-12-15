@@ -161,6 +161,49 @@ Deno.test("malformed percent escapes in image paths do not throw", () => {
   render(parse("![a](../assets/100%.png)"), {});
 });
 
+Deno.test("heading IDs follow Djot slugging", () => {
+  const html = render(
+    parse(
+      [
+        "## 一、使用原则",
+        "## Chapter 3: Io",
+        "## Io 的 Future 到底是什么？",
+        "## 4 投标模板（控制在 150 词以内）",
+        "## 《Do Things That Don't Scale》",
+        "## Hello, World!",
+        "### Sub 2.1",
+        "## A",
+        "## A",
+      ].join("\n\n"),
+    ),
+    {},
+  ).value;
+  for (
+    const id of [
+      "一、使用原则",
+      "Chapter-3:-Io",
+      "Io-的-Future-到底是什么？",
+      "4-投标模板（控制在-150-词以内）",
+      "《Do-Things-That-Don't-Scale》",
+      "Hello-World",
+      "Sub-2-1",
+      "A",
+      "A-1",
+    ]
+  ) check(html, `<section id="${id}">`);
+});
+
+Deno.test("linkified URLs stop before non-ASCII text", () => {
+  const html = render(
+    parse("开发一个专属的https://github.com/GongJiYang/xuegen学习agent,其实"),
+    {},
+  ).value;
+  check(
+    html,
+    '<a href="https://github.com/GongJiYang/xuegen">https://github.com/GongJiYang/xuegen</a>学习agent',
+  );
+});
+
 Deno.test("heading IDs are unique and metadata uses plain text", () => {
   const ctx = { title: "", summary: "" };
   const html = render(
