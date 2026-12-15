@@ -107,6 +107,38 @@ Deno.test("image normalization leaves code untouched", () => {
   }
 });
 
+Deno.test("multiplication remains untouched in code", () => {
+  const html = render(parse("```c\nx = 2*3*4;\n```\n\n`2*3*4`"), {}).value;
+  check(html, "\\*", false);
+  check(html, "<code>2*3*4</code>");
+});
+
+Deno.test("tight lists omit paragraph tags", () => {
+  check(render(parse("- a\n- b"), {}).value, "<p>", false);
+});
+
+Deno.test("asset paths are normalized for inline and list images", () => {
+  for (
+    const source of [
+      "- ![a](../assets/x.png)",
+      "文字 ![a](../assets/x.png) 文字",
+    ]
+  ) {
+    check(render(parse(source), {}).value, 'src="/assets/x.png"');
+  }
+});
+
+Deno.test("reference links render using document definitions", () => {
+  check(
+    render(parse("见[文档][1]\n\n[1]: https://x.com"), {}).value,
+    '<a href="https://x.com">文档</a>',
+  );
+});
+
+Deno.test("malformed percent escapes in image paths do not throw", () => {
+  render(parse("![a](../assets/100%.png)"), {});
+});
+
 Deno.test("heading IDs are unique and metadata uses plain text", () => {
   const ctx = { title: "", summary: "" };
   const html = render(
