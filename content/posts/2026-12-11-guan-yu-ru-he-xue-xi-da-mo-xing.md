@@ -17,4 +17,4 @@ tags: Plan
 
 然后最近在重新学习一些底层知识和离散的书籍.
 
-![截屏2026-12-11 20.17.04](/Users/gjy/Library/Application Support/typora-user-images/截屏2026-12-11 20.17.04.png)
+![截屏2026-12-11 20.17.04](../assets/2026-12-11-screenshot.png)
