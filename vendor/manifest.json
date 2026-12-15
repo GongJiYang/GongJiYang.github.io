@@ -1,7 +1,196 @@
 {
   "folders": {
+    "https://esm.sh/uc.micro@2.1.0/categories/Cc/": "esm.sh/uc.micro@2.1.0/categories/#cc_b2803",
+    "https://esm.sh/uc.micro@2.1.0/categories/Cf/": "esm.sh/uc.micro@2.1.0/categories/#cf_7f105",
+    "https://esm.sh/uc.micro@2.1.0/categories/P/": "esm.sh/uc.micro@2.1.0/categories/#p_5c62e",
+    "https://esm.sh/uc.micro@2.1.0/categories/S/": "esm.sh/uc.micro@2.1.0/categories/#s_8de0b",
+    "https://esm.sh/uc.micro@2.1.0/categories/Z/": "esm.sh/uc.micro@2.1.0/categories/#z_bbeeb",
+    "https://esm.sh/uc.micro@2.1.0/denonext/categories/Cc/": "esm.sh/uc.micro@2.1.0/denonext/categories/#cc_b2803",
+    "https://esm.sh/uc.micro@2.1.0/denonext/categories/Cf/": "esm.sh/uc.micro@2.1.0/denonext/categories/#cf_7f105",
+    "https://esm.sh/uc.micro@2.1.0/denonext/categories/P/": "esm.sh/uc.micro@2.1.0/denonext/categories/#p_5c62e",
+    "https://esm.sh/uc.micro@2.1.0/denonext/categories/S/": "esm.sh/uc.micro@2.1.0/denonext/categories/#s_8de0b",
+    "https://esm.sh/uc.micro@2.1.0/denonext/categories/Z/": "esm.sh/uc.micro@2.1.0/denonext/categories/#z_bbeeb",
+    "https://esm.sh/uc.micro@2.1.0/denonext/properties/Any/": "esm.sh/uc.micro@2.1.0/denonext/properties/#any_2b505",
+    "https://esm.sh/uc.micro@2.1.0/properties/Any/": "esm.sh/uc.micro@2.1.0/properties/#any_2b505",
+    "https://esm.sh/uc.micro@^2.1.0/categories/Cc/": "esm.sh/uc.micro@^2.1.0/categories/#cc_b2803",
+    "https://esm.sh/uc.micro@^2.1.0/categories/Cf/": "esm.sh/uc.micro@^2.1.0/categories/#cf_7f105",
+    "https://esm.sh/uc.micro@^2.1.0/categories/P/": "esm.sh/uc.micro@^2.1.0/categories/#p_5c62e",
+    "https://esm.sh/uc.micro@^2.1.0/categories/S/": "esm.sh/uc.micro@^2.1.0/categories/#s_8de0b",
+    "https://esm.sh/uc.micro@^2.1.0/categories/Z/": "esm.sh/uc.micro@^2.1.0/categories/#z_bbeeb",
+    "https://esm.sh/uc.micro@^2.1.0/properties/Any/": "esm.sh/uc.micro@^2.1.0/properties/#any_2b505",
     "https://raw.githubusercontent.com/Maxim-Mazurok/": "raw.githubusercontent.com/#maxim-mazurok_46176",
     "https://raw.githubusercontent.com/MikaelPorttila/": "raw.githubusercontent.com/#mikaelporttila_0c368",
     "https://raw.githubusercontent.com/jgm/djot.js/": "raw.githubusercontent.com/jgm/#djot.js_af886"
+  },
+  "modules": {
+    "https://esm.sh/@types/markdown-it@~14.1.2/index.d.ts": {
+      "headers": {
+        "location": "https://esm.sh/@types/markdown-it@14.1.2/index.d.ts"
+      }
+    },
+    "https://esm.sh/entities@4.5.0/lib/esm/decode?target=denonext": {
+      "headers": {
+        "content-type": "application/javascript; charset=utf-8",
+        "x-typescript-types": "https://esm.sh/entities@4.5.0/lib/esm/decode.d.ts"
+      }
+    },
+    "https://esm.sh/entities@4.5.0/lib/esm/encode?target=denonext": {
+      "headers": {
+        "content-type": "application/javascript; charset=utf-8",
+        "x-typescript-types": "https://esm.sh/entities@4.5.0/lib/esm/encode.d.ts"
+      }
+    },
+    "https://esm.sh/entities@4.5.0/lib/esm/escape?target=denonext": {
+      "headers": {
+        "content-type": "application/javascript; charset=utf-8",
+        "x-typescript-types": "https://esm.sh/entities@4.5.0/lib/esm/escape.d.ts"
+      }
+    },
+    "https://esm.sh/entities@^4.4.0/lib/esm/decode?target=denonext": {
+      "headers": {
+        "location": "https://esm.sh/entities@4.5.0/lib/esm/decode?target=denonext"
+      }
+    },
+    "https://esm.sh/entities@^4.4.0/lib/esm/encode?target=denonext": {
+      "headers": {
+        "location": "https://esm.sh/entities@4.5.0/lib/esm/encode?target=denonext"
+      }
+    },
+    "https://esm.sh/entities@^4.4.0/lib/esm/escape?target=denonext": {
+      "headers": {
+        "location": "https://esm.sh/entities@4.5.0/lib/esm/escape?target=denonext"
+      }
+    },
+    "https://esm.sh/linkify-it@5.0.4/lib/re?target=denonext": {
+      "headers": {
+        "content-type": "application/javascript; charset=utf-8"
+      }
+    },
+    "https://esm.sh/linkify-it@^5.0.0/lib/re?target=denonext": {
+      "headers": {
+        "location": "https://esm.sh/linkify-it@5.0.4/lib/re?target=denonext"
+      }
+    },
+    "https://esm.sh/markdown-it@14.1.0/denonext/markdown-it.bundle.mjs": {
+      "headers": {
+        "x-typescript-types": "https://esm.sh/@types/markdown-it@~14.1.2/index.d.ts"
+      }
+    },
+    "https://esm.sh/markdown-it@14.1.0?bundle&target=denonext": {
+      "headers": {
+        "content-type": "application/javascript; charset=utf-8",
+        "x-typescript-types": "https://esm.sh/@types/markdown-it@~14.1.2/index.d.ts"
+      }
+    },
+    "https://esm.sh/mdurl@2.1.0/lib/decode?target=denonext": {
+      "headers": {
+        "content-type": "application/javascript; charset=utf-8"
+      }
+    },
+    "https://esm.sh/mdurl@2.1.0/lib/encode?target=denonext": {
+      "headers": {
+        "content-type": "application/javascript; charset=utf-8"
+      }
+    },
+    "https://esm.sh/mdurl@2.1.0/lib/format?target=denonext": {
+      "headers": {
+        "content-type": "application/javascript; charset=utf-8"
+      }
+    },
+    "https://esm.sh/mdurl@2.1.0/lib/parse?target=denonext": {
+      "headers": {
+        "content-type": "application/javascript; charset=utf-8"
+      }
+    },
+    "https://esm.sh/mdurl@^2.0.0/lib/decode?target=denonext": {
+      "headers": {
+        "location": "https://esm.sh/mdurl@2.1.0/lib/decode?target=denonext"
+      }
+    },
+    "https://esm.sh/mdurl@^2.0.0/lib/encode?target=denonext": {
+      "headers": {
+        "location": "https://esm.sh/mdurl@2.1.0/lib/encode?target=denonext"
+      }
+    },
+    "https://esm.sh/mdurl@^2.0.0/lib/format?target=denonext": {
+      "headers": {
+        "location": "https://esm.sh/mdurl@2.1.0/lib/format?target=denonext"
+      }
+    },
+    "https://esm.sh/mdurl@^2.0.0/lib/parse?target=denonext": {
+      "headers": {
+        "location": "https://esm.sh/mdurl@2.1.0/lib/parse?target=denonext"
+      }
+    },
+    "https://esm.sh/uc.micro@2.1.0/categories/Cc/regex?target=denonext": {
+      "headers": {
+        "content-type": "application/javascript; charset=utf-8"
+      }
+    },
+    "https://esm.sh/uc.micro@2.1.0/categories/Cf/regex?target=denonext": {
+      "headers": {
+        "content-type": "application/javascript; charset=utf-8"
+      }
+    },
+    "https://esm.sh/uc.micro@2.1.0/categories/P/regex?target=denonext": {
+      "headers": {
+        "content-type": "application/javascript; charset=utf-8"
+      }
+    },
+    "https://esm.sh/uc.micro@2.1.0/categories/S/regex?target=denonext": {
+      "headers": {
+        "content-type": "application/javascript; charset=utf-8"
+      }
+    },
+    "https://esm.sh/uc.micro@2.1.0/categories/Z/regex?target=denonext": {
+      "headers": {
+        "content-type": "application/javascript; charset=utf-8"
+      }
+    },
+    "https://esm.sh/uc.micro@2.1.0/properties/Any/regex?target=denonext": {
+      "headers": {
+        "content-type": "application/javascript; charset=utf-8"
+      }
+    },
+    "https://esm.sh/uc.micro@2.1.0?target=denonext": {
+      "headers": {
+        "content-type": "application/javascript; charset=utf-8"
+      }
+    },
+    "https://esm.sh/uc.micro@^2.0.0?target=denonext": {
+      "headers": {
+        "location": "https://esm.sh/uc.micro@2.1.0?target=denonext"
+      }
+    },
+    "https://esm.sh/uc.micro@^2.1.0/categories/Cc/regex?target=denonext": {
+      "headers": {
+        "location": "https://esm.sh/uc.micro@2.1.0/categories/Cc/regex?target=denonext"
+      }
+    },
+    "https://esm.sh/uc.micro@^2.1.0/categories/Cf/regex?target=denonext": {
+      "headers": {
+        "location": "https://esm.sh/uc.micro@2.1.0/categories/Cf/regex?target=denonext"
+      }
+    },
+    "https://esm.sh/uc.micro@^2.1.0/categories/P/regex?target=denonext": {
+      "headers": {
+        "location": "https://esm.sh/uc.micro@2.1.0/categories/P/regex?target=denonext"
+      }
+    },
+    "https://esm.sh/uc.micro@^2.1.0/categories/S/regex?target=denonext": {
+      "headers": {
+        "location": "https://esm.sh/uc.micro@2.1.0/categories/S/regex?target=denonext"
+      }
+    },
+    "https://esm.sh/uc.micro@^2.1.0/categories/Z/regex?target=denonext": {
+      "headers": {
+        "location": "https://esm.sh/uc.micro@2.1.0/categories/Z/regex?target=denonext"
+      }
+    },
+    "https://esm.sh/uc.micro@^2.1.0/properties/Any/regex?target=denonext": {
+      "headers": {
+        "location": "https://esm.sh/uc.micro@2.1.0/properties/Any/regex?target=denonext"
+      }
+    }
   }
 }

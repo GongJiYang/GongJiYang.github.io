@@ -14,6 +14,7 @@
     "install-autopublish": "deno run -A ./tools/install-autopublish.ts"
   },
   "imports": {
+    "markdown-it": "https://esm.sh/markdown-it@14.1.0?bundle&target=denonext",
     "@highlightjs/": "https://unpkg.com/@highlightjs/cdn-assets@11.6.0/es/",
 
     "@std/async/debounce": "https://raw.githubusercontent.com/denoland/std/refs/tags/release-2025.03.04/async/debounce.ts",

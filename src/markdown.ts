@@ -1,0 +1,158 @@
+// @ts-expect-error markdown-it's CommonJS declaration describes its ESM default export incorrectly.
+import MarkdownIt from "markdown-it";
+import { highlight } from "./highlight.ts";
+import { HtmlString, time_html } from "./templates.tsx";
+
+type Token = ReturnType<InstanceType<typeof MarkdownIt>["parse"]>[number];
+type RenderCtx = { date?: Date; summary?: string; title?: string };
+
+const md = new MarkdownIt({
+  html: true,
+  linkify: true,
+  breaks: true,
+  typographer: false,
+});
+
+function protectImageSpaces(source: string): string {
+  const protectedParts: string[] = [];
+  const nul = String.fromCharCode(0);
+  const placeholder = (part: string) => {
+    const index = protectedParts.push(part) - 1;
+    return `${nul}${index}${nul}`;
+  };
+  const withProtectedCode = source
+    .replace(/(?<=\d)\*(?=\d)/g, "\\*")
+    .replace(/^(`{3,}|~{3,})[^\n]*\n[\s\S]*?^\1[ \t]*$/gm, placeholder)
+    .replace(/(`+)([\s\S]*?)\1/g, placeholder)
+    .replace(/^( {4}[^\n]*(?:\n|$))+?/gm, placeholder);
+  const normalized = withProtectedCode.replace(
+    /!\[([^\]]*)\]\((<[^>]*>|[^)\s]*[^)]*?)\)/g,
+    (_whole, alt: string, target: string) => {
+      const wrapped = target.startsWith("<") && target.endsWith(">");
+      const dest = wrapped ? target.slice(1, -1) : target;
+      return `![${alt}](${
+        wrapped
+          ? `<${dest.replaceAll(" ", "%20")}>`
+          : dest.replaceAll(" ", "%20")
+      })`;
+    },
+  );
+  return normalized.replace(
+    new RegExp(`${nul}(\\d+)${nul}`, "g"),
+    (_, index: string) => protectedParts[Number(index)],
+  );
+}
+
+export function parse(source: string) {
+  return md.parse(protectImageSpaces(source), {});
+}
+
+function escapeAttr(value: string): string {
+  return value.replaceAll("&", "&amp;").replaceAll('"', "&quot;").replaceAll(
+    "<",
+    "&lt;",
+  ).replaceAll(">", "&gt;");
+}
+
+function plain(tokens: Token[]): string {
+  return tokens.map((t) =>
+    t.type === "text" || t.type === "code_inline"
+      ? t.content
+      : t.type === "softbreak" || t.type === "hardbreak"
+      ? "\n"
+      : t.children
+      ? plain(t.children)
+      : ""
+  ).join("");
+}
+
+function slug(text: string): string {
+  return text.trim().replace(/[\p{P}\p{S}\s]+/gu, "-").replace(/^-+|-+$/g, "");
+}
+
+export function render(tokens: Token[], ctx: RenderCtx): HtmlString {
+  let out = "";
+  const sections: number[] = [];
+  const ids = new Set<string>();
+  let i = 0;
+  while (i < tokens.length) {
+    const t = tokens[i];
+    if (t.type === "heading_open") {
+      const level = Number(t.tag.slice(1));
+      const inline = tokens[i + 1];
+      const text = plain(inline.children ?? []);
+      if (level === 1) {
+        ctx.title = text;
+        out += ctx.date
+          ? `<header>\n  <h1>${md.renderInline(inline.content)}</h1>\n  ${
+            time_html(ctx.date, "meta")
+          }\n</header>\n`
+          : `<h1>${md.renderInline(inline.content)}</h1>\n`;
+      } else {
+        while (sections.length && sections[sections.length - 1] >= level) {
+          sections.pop();
+          out += "</section>\n";
+        }
+        const base = slug(text);
+        let count = 0;
+        let id = base;
+        while (ids.has(id)) {
+          count++;
+          id = `${base}-${count}`;
+        }
+        ids.add(id);
+        sections.push(level);
+        out += `<section id="${escapeAttr(id)}">\n<h${level}><a href="#${
+          escapeAttr(id)
+        }">${md.renderInline(inline.content)}</a></h${level}>\n`;
+      }
+      i += 3;
+      continue;
+    }
+    if (t.type === "paragraph_open") {
+      const inline = tokens[i + 1];
+      if (
+        inline.children?.length === 1 && inline.children[0].type === "image"
+      ) {
+        const image = inline.children[0];
+        let src = decodeURI(image.attrGet("src") ?? "");
+        if (src.startsWith("../assets/")) src = `/assets/${src.slice(10)}`;
+        src = src.replaceAll(" ", "%20");
+        out += `<figure><img src="${escapeAttr(src)}" alt="${
+          escapeAttr(image.content)
+        }"></figure>\n`;
+      } else {
+        if (!ctx.summary) ctx.summary = plain(inline.children ?? []);
+        out += `<p>${md.renderInline(inline.content)}</p>\n`;
+      }
+      i += 3;
+      continue;
+    }
+    if (t.type === "fence" || t.type === "code_block") {
+      out += `<figure class="code-block">\n${
+        highlight(t.content, t.info?.trim().split(/\s+/)[0]).value
+      }\n</figure>\n`;
+      i++;
+      continue;
+    }
+    if (t.type === "blockquote_open") {
+      let depth = 1, j = i + 1;
+      for (; j < tokens.length && depth; j++) {
+        if (tokens[j].type === "blockquote_open") depth++;
+        if (tokens[j].type === "blockquote_close") depth--;
+      }
+      out += `<figure class="blockquote"><blockquote>${
+        md.renderer.render(tokens.slice(i + 1, j - 1), md.options, {})
+      }</blockquote></figure>\n`;
+      i = j;
+      continue;
+    }
+    out += md.renderer.render([t], md.options, {});
+    i++;
+  }
+  while (sections.length) {
+    sections.pop();
+    out += "</section>\n";
+  }
+  return new HtmlString(out);
+}
