@@ -1,5 +1,6 @@
 import { debounce } from "@std/async/debounce";
 import * as djot from "./djot.ts";
+import * as markdown from "./markdown.ts";
 import * as blogroll from "./blogroll.ts";
 import {
   BlogRoll,
@@ -73,6 +74,15 @@ async function main() {
   } else {
     fatal("subcommand required");
   }
+}
+
+export function render_post(
+  path: string,
+  body: string,
+  ctx: { date?: Date; summary?: string; title?: string },
+): HtmlString {
+  if (path.endsWith(".md")) return markdown.render(markdown.parse(body), ctx);
+  return djot.render(djot.parse(body), ctx);
 }
 
 function fatal(message: string): never {
@@ -229,6 +239,8 @@ async function update_path(path: string) {
     for await (const entry of Deno.readDir(`content/${dir}`)) {
       if (entry.isFile) {
         futs.push(update_path(`${dir}/${entry.name}`));
+      } else if (entry.isDirectory) {
+        futs.push(update_path(`${dir}/${entry.name}/*`));
       }
     }
     await Promise.all(futs);
@@ -327,12 +339,9 @@ async function collect_posts(ctx: Ctx, filter: string): Promise<Post[]> {
     if (source.deleted) continue;
 
     t = performance.now();
-    const ast = djot.parse(source.body);
-    ctx.parse_ms += performance.now() - t;
-
-    t = performance.now();
     const render_ctx = { date, summary: undefined, title: undefined };
-    const html = djot.render(ast, render_ctx);
+    const html = render_post(file_path, source.body, render_ctx);
+    ctx.parse_ms += performance.now() - t;
     ctx.render_ms += performance.now() - t;
 
     posts.push({

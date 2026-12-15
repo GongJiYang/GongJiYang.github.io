@@ -1,4 +1,5 @@
 import { parse, render } from "./markdown.ts";
+import { render_post } from "./main.ts";
 
 function check(html: string, substring: string, present = true) {
   if (html.includes(substring) !== present) {
@@ -7,6 +8,16 @@ function check(html: string, substring: string, present = true) {
     );
   }
 }
+
+Deno.test("post renderer selects Markdown by extension", () => {
+  const html = render_post("post.md", "a **b**", {}).value;
+  check(html, "<strong>b</strong>");
+  check(html, "<strong><strong>", false);
+});
+
+Deno.test("post renderer preserves Djot by extension", () => {
+  check(render_post("post.dj", "a *b*", {}).value, "<strong>b</strong>");
+});
 
 Deno.test("bold is rendered once", () => {
   const html = render(parse("a **b** c"), {}).value;
