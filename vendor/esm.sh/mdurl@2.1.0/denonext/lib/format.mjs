@@ -1,0 +1,3 @@
+/* esm.sh - mdurl@2.1.0/lib/format */
+function a(t){let e="";return e+=t.protocol||"",e+=t.slashes?"//":"",e+=t.auth?t.auth+"@":"",t.hostname&&t.hostname.indexOf(":")!==-1?e+="["+t.hostname+"]":e+=t.hostname||"",e+=t.port?":"+t.port:"",e+=t.pathname||"",e+=t.search||"",e+=t.hash||"",e}export{a as default};
+//# sourceMappingURL=format.mjs.map

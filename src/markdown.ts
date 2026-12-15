@@ -1,0 +1,218 @@
+// @ts-expect-error markdown-it's CommonJS declaration describes its ESM default export incorrectly.
+import MarkdownIt from "markdown-it";
+import { highlight } from "./highlight.ts";
+import { HtmlString, time_html } from "./templates.tsx";
+
+type Token = ReturnType<InstanceType<typeof MarkdownIt>["parse"]>[number];
+type RenderCtx = { date?: Date; summary?: string; title?: string };
+type TokenList = Token[] & { env?: Record<string, unknown> };
+
+const md = new MarkdownIt({
+  html: true,
+  linkify: true,
+  breaks: true,
+  typographer: false,
+});
+
+md.core.ruler.after(
+  "linkify",
+  "ascii_linkify_end",
+  (state: { tokens: Token[] }) => {
+    for (const token of state.tokens) {
+      for (const child of token.children ?? []) {
+        if (child.type !== "link_open" || child.markup !== "linkify") continue;
+        const textIndex = token.children!.indexOf(child) + 1;
+        const text = token.children![textIndex];
+        if (text.type !== "text") continue;
+        let asciiLength = 0;
+        while (
+          asciiLength < text.content.length &&
+          text.content.charCodeAt(asciiLength) <= 0x7f
+        ) asciiLength++;
+        if (asciiLength === text.content.length) continue;
+        const match = text.content.slice(0, asciiLength);
+        const remainder = text.content.slice(match.length);
+        text.content = match;
+        child.attrSet("href", child.attrGet("href")!.slice(0, match.length));
+        token.children!.splice(textIndex + 2, 0, {
+          ...text,
+          content: remainder,
+        });
+      }
+    }
+  },
+);
+
+const defaultImage = md.renderer.rules.image;
+md.renderer.rules.image = (
+  tokens: Token[],
+  idx: number,
+  options: typeof md.options,
+  env: unknown,
+  self: Parameters<typeof defaultImage>[4],
+) => {
+  const image = tokens[idx];
+  let src = image.attrGet("src") ?? "";
+  if (src.startsWith("../assets/")) src = `/assets/${src.slice(10)}`;
+  try {
+    src = decodeURI(src);
+  } catch { /* Keep malformed URI text unchanged. */ }
+  image.attrSet("src", src.replaceAll(" ", "%20"));
+  return defaultImage!(tokens, idx, options, env, self);
+};
+
+function protectImageSpaces(source: string): string {
+  const protectedParts: string[] = [];
+  const nul = String.fromCharCode(0);
+  const placeholder = (part: string) =>
+    `${nul}${protectedParts.push(part) - 1}${nul}`;
+  const withProtectedCode = source
+    .replace(/^(`{3,}|~{3,})[^\n]*\n[\s\S]*?^\1[ \t]*$/gm, placeholder)
+    .replace(/(`+)([\s\S]*?)\1/g, placeholder)
+    .replace(/^( {4}[^\n]*(?:\n|$))+?/gm, placeholder)
+    .replace(/(?<=\d)\*(?=\d)/g, "\\*");
+  const normalized = withProtectedCode.replace(
+    /!\[([^\]]*)\]\((<[^>]*>|[^)\s]*[^)]*?)\)/g,
+    (_whole, alt: string, target: string) => {
+      const wrapped = target.startsWith("<") && target.endsWith(">");
+      const dest = wrapped ? target.slice(1, -1) : target;
+      return `![${alt}](${
+        wrapped
+          ? `<${dest.replaceAll(" ", "%20")}>`
+          : dest.replaceAll(" ", "%20")
+      })`;
+    },
+  );
+  return normalized.replace(
+    new RegExp(`${nul}(\\d+)${nul}`, "g"),
+    (_, index: string) => protectedParts[Number(index)],
+  );
+}
+
+export function parse(source: string) {
+  const env = {};
+  const tokens = md.parse(protectImageSpaces(source), env) as TokenList;
+  Object.defineProperty(tokens, "env", { value: env });
+  return tokens;
+}
+
+function escapeAttr(value: string): string {
+  return value.replaceAll("&", "&amp;").replaceAll('"', "&quot;").replaceAll(
+    "<",
+    "&lt;",
+  ).replaceAll(">", "&gt;");
+}
+
+function plain(tokens: Token[]): string {
+  return tokens.map((t) =>
+    t.type === "text" || t.type === "code_inline"
+      ? t.content
+      : t.type === "softbreak" || t.type === "hardbreak"
+      ? "\n"
+      : t.children
+      ? plain(t.children)
+      : ""
+  ).join("");
+}
+
+function slug(text: string): string {
+  return text.replaceAll('"', "").replace(
+    /[\][~!@#$%^&*(){}`,.<>\\|=+/?\s]+/g,
+    " ",
+  ).trim()
+    .replace(/ +/g, "-");
+}
+
+export function render(tokens: Token[], ctx: RenderCtx): HtmlString {
+  const env = (tokens as TokenList).env ?? {};
+  let out = "";
+  const sections: number[] = [];
+  const ids = new Set<string>();
+  let i = 0;
+  while (i < tokens.length) {
+    const t = tokens[i];
+    if (t.type === "heading_open") {
+      const level = Number(t.tag.slice(1));
+      const inline = tokens[i + 1];
+      const text = plain(inline.children ?? []);
+      const rendered = md.renderer.renderInline(
+        inline.children ?? [],
+        md.options,
+        env,
+      );
+      if (level === 1) {
+        ctx.title = text;
+        out += ctx.date
+          ? `<header>\n  <h1>${rendered}</h1>\n  ${
+            time_html(ctx.date, "meta")
+          }\n</header>\n`
+          : `<h1>${rendered}</h1>\n`;
+      } else {
+        while (sections.length && sections[sections.length - 1] >= level) {
+          sections.pop();
+          out += "</section>\n";
+        }
+        const base = slug(text);
+        let id = base || "s";
+        let count = 1;
+        while (!base || ids.has(id)) {
+          id = `${base || "s"}-${count++}`;
+        }
+        ids.add(id);
+        sections.push(level);
+        out += `<section id="${escapeAttr(id)}">\n<h${level}><a href="#${
+          escapeAttr(id)
+        }">${rendered}</a></h${level}>\n`;
+      }
+      i += 3;
+      continue;
+    }
+    if (t.type === "paragraph_open") {
+      const inline = tokens[i + 1];
+      if (
+        !t.hidden && inline.children?.length === 1 &&
+        inline.children[0].type === "image"
+      ) {
+        out += `<figure>${
+          md.renderer.renderInline(inline.children, md.options, env)
+        }</figure>\n`;
+      } else {
+        if (!ctx.summary) ctx.summary = plain(inline.children ?? []);
+        const rendered = md.renderer.renderInline(
+          inline.children ?? [],
+          md.options,
+          env,
+        );
+        out += t.hidden ? rendered : `<p>${rendered}</p>\n`;
+      }
+      i += 3;
+      continue;
+    }
+    if (t.type === "fence" || t.type === "code_block") {
+      out += `<figure class="code-block">\n${
+        highlight(t.content, t.info?.trim().split(/\s+/)[0]).value
+      }\n</figure>\n`;
+      i++;
+      continue;
+    }
+    if (t.type === "blockquote_open") {
+      let depth = 1, j = i + 1;
+      for (; j < tokens.length && depth; j++) {
+        if (tokens[j].type === "blockquote_open") depth++;
+        if (tokens[j].type === "blockquote_close") depth--;
+      }
+      out += `<figure class="blockquote"><blockquote>${
+        md.renderer.render(tokens.slice(i + 1, j - 1), md.options, env)
+      }</blockquote></figure>\n`;
+      i = j;
+      continue;
+    }
+    out += md.renderer.render([t], md.options, env);
+    i++;
+  }
+  while (sections.length) {
+    sections.pop();
+    out += "</section>\n";
+  }
+  return new HtmlString(out);
+}
