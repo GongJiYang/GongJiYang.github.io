@@ -1,5 +1,6 @@
 ---
 tags: 编程范式
+typora-copy-images-to: ../assets
 ---
 
 # Seven Languages in Seven Weeks

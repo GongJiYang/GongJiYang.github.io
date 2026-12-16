@@ -1,3 +1,5 @@
+import { localize_images } from "./localize-images.ts";
+
 const IDLE_MS = 10 * 60 * 1000;
 const root = await Deno.realPath(new URL("..", import.meta.url));
 const decoder = new TextDecoder();
@@ -33,7 +35,6 @@ if (ahead.success && decoder.decode(ahead.stdout).trim() !== "0") {
   await run("git", ["push", "origin", "main"]);
   Deno.exit(0);
 }
-
 
 const status = await git_output([
   "status",
@@ -90,6 +91,24 @@ for (const path of changed_paths) {
     )
   ) {
     marked_for_deletion.push(path);
+  }
+}
+
+for (const path of changed_paths) {
+  if (!/^content\/posts\/.+\.(?:dj|md)$/.test(path)) continue;
+  const article = await Deno.readTextFile(`${root}/${path}`);
+  const frontmatter = article.match(/^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/);
+  if (
+    frontmatter?.[1].split(/\r?\n/).some((line) =>
+      /^delete:\s*true\s*$/i.test(line)
+    )
+  ) continue;
+  const copied = await localize_images(
+    `${root}/${path}`,
+    `${root}/content/assets`,
+  );
+  for (const file of copied) {
+    console.log(`Copied local image: ${file.split("/").pop()}`);
   }
 }
 

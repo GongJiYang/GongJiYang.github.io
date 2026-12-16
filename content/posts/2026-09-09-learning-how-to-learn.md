@@ -1,5 +1,6 @@
 ---
 tags: 方法论
+typora-copy-images-to: ../assets
 ---
 
 # Learning How to Learn

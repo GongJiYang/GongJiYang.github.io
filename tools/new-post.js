@@ -71,7 +71,7 @@ function createPost(title, tags, directory, shouldOpen) {
     .join(", ");
   const stem = `${localDate(new Date())}-${slugify(title)}`;
   const path = availablePath(directory, stem);
-  const content = `---\ntags: ${normalizedTags}\n---\n\n# ${title}\n\n`;
+  const content = `---\ntags: ${normalizedTags}\ntypora-copy-images-to: ../assets\n---\n\n# ${title}\n\n`;
   const error = Ref();
   const written = $.NSString.stringWithString(content)
     .writeToFileAtomicallyEncodingError(

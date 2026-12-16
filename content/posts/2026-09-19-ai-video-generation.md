@@ -1,5 +1,6 @@
 ---
 tags: AIGC
+typora-copy-images-to: ../assets
 ---
 
 # AI Video Generation

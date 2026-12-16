@@ -1,5 +1,6 @@
 ---
 tags: Talk with AI
+typora-copy-images-to: ../assets
 ---
 
 # 生存指南
