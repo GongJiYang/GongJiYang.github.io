@@ -43,11 +43,7 @@ Deno.test("post_source preserves single-line and list tags", async () => {
 });
 
 Deno.test("post images use repository assets", async () => {
-  for (
-    const path of (await postFiles()).filter((path) =>
-      !path.endsWith("2026-09-04-ctm.md")
-    )
-  ) {
+  for (const path of await postFiles()) {
     const source = await Deno.readTextFile(path);
     for (const match of source.matchAll(imagePattern)) {
       const target = match[1] ?? match[2];
