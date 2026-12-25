@@ -1,10 +1,14 @@
-const { Modal, Notice, Plugin, Setting, TFile } = require("obsidian");
+const { ItemView, Modal, Notice, Plugin, Setting, TFile, debounce } = require(
+  "obsidian",
+);
 const { execFile } = require("child_process");
 const fs = require("fs");
 const path = require("path");
 
 const DRAFTS = "drafts";
 const POSTS = "posts";
+const VIEW = "blog-posts";
+const UNTAGGED = "未分类";
 const POST_NAME = /^\d{4}-\d{2}-\d{2}-.+\.md$/;
 
 function run(program, args, options = {}) {
@@ -24,6 +28,25 @@ function run(program, args, options = {}) {
 
 function splitTags(value) {
   return value.split(/[，,]/).map((tag) => tag.trim()).filter(Boolean);
+}
+
+/** Replace `from` with `to` (or drop it when `to` is empty), without duplicates. */
+function replaceTag(tags, from, to) {
+  return [...new Set(tags.map((it) => it === from ? to : it).filter(Boolean))];
+}
+
+/** [[tag, posts]], sorted by tag, with untagged posts last. */
+function groupByTag(posts) {
+  const groups = new Map();
+  for (const post of posts) {
+    for (const tag of post.tags.length ? post.tags : [UNTAGGED]) {
+      if (!groups.has(tag)) groups.set(tag, []);
+      groups.get(tag).push(post);
+    }
+  }
+  return [...groups].sort(([a], [b]) =>
+    (a === UNTAGGED) - (b === UNTAGGED) || a.localeCompare(b, "zh-CN")
+  );
 }
 
 /** Problems that block publishing, and ones that only deserve a warning. */
@@ -51,6 +74,197 @@ function check(name, source) {
   };
 }
 
+/** A tag input, plus a button for every existing tag to toggle it. */
+function addTagField(parent, known, initial, onChange) {
+  let value = initial;
+  let input;
+  const update = (next) => {
+    value = next;
+    onChange(next);
+  };
+  new Setting(parent)
+    .setName("标签")
+    .setDesc("多个标签用逗号分隔，可以留空")
+    .addText((text) => {
+      input = text;
+      text.setValue(initial).onChange(update);
+      text.inputEl.style.width = "100%";
+    });
+  if (!known.length) return;
+  const row = parent.createDiv();
+  row.style.cssText = "display:flex;flex-wrap:wrap;gap:6px;margin-bottom:1em";
+  for (const tag of known) {
+    row.createEl("button", { text: tag }).onclick = () => {
+      const tags = splitTags(value);
+      update(
+        (tags.includes(tag) ? replaceTag(tags, tag, "") : [...tags, tag])
+          .join(", "),
+      );
+      input.setValue(value);
+    };
+  }
+}
+
+class EditTagsModal extends Modal {
+  constructor(plugin, post) {
+    super(plugin.app);
+    this.plugin = plugin;
+    this.post = post;
+    this.value = post.tags.join(", ");
+  }
+
+  onOpen() {
+    this.titleEl.setText(`标签：${this.post.title}`);
+    addTagField(
+      this.contentEl,
+      this.plugin.knownTags(),
+      this.value,
+      (v) => this.value = v,
+    );
+    new Setting(this.contentEl).addButton((b) =>
+      b.setButtonText("保存").setCta().onClick(async () => {
+        this.close();
+        const tags = [...new Set(splitTags(this.value))];
+        await this.plugin.setTags([[this.post.file, tags]]);
+      })
+    );
+  }
+
+  onClose() {
+    this.contentEl.empty();
+  }
+}
+
+class ManageTagModal extends Modal {
+  constructor(plugin, tag, posts) {
+    super(plugin.app);
+    this.plugin = plugin;
+    this.tag = tag;
+    this.posts = posts;
+    this.value = tag;
+  }
+
+  onOpen() {
+    const { contentEl } = this;
+    this.titleEl.setText(`管理标签：${this.tag}`);
+    contentEl.createEl("p", {
+      text:
+        `会修改 ${this.posts.length} 篇文章。已发布的文章停止编辑 10 分钟后自动更新到网站。`,
+    });
+    new Setting(contentEl)
+      .setName("新名称")
+      .setDesc("填写已有的标签，就会合并过去")
+      .addText((text) =>
+        text.setValue(this.value).onChange((v) => this.value = v)
+      );
+    new Setting(contentEl)
+      .addButton((b) =>
+        b.setButtonText("从所有文章移除").setWarning().onClick(() =>
+          this.apply("")
+        )
+      )
+      .addButton((b) =>
+        b.setButtonText("改名").setCta().onClick(() => {
+          const names = splitTags(this.value);
+          if (names.length !== 1) {
+            new Notice("请填写一个标签名，不能包含逗号");
+            return;
+          }
+          this.apply(names[0]);
+        })
+      );
+  }
+
+  async apply(to) {
+    this.close();
+    if (to === this.tag) return;
+    await this.plugin.setTags(
+      this.posts.map((it) => [it.file, replaceTag(it.tags, this.tag, to)]),
+    );
+  }
+
+  onClose() {
+    this.contentEl.empty();
+  }
+}
+
+class PostsView extends ItemView {
+  constructor(leaf, plugin) {
+    super(leaf);
+    this.plugin = plugin;
+    this.closed = new Set();
+  }
+
+  getViewType() {
+    return VIEW;
+  }
+
+  getDisplayText() {
+    return "文章";
+  }
+
+  getIcon() {
+    return "tags";
+  }
+
+  async onOpen() {
+    this.render();
+  }
+
+  render() {
+    const { contentEl } = this;
+    contentEl.empty();
+    const posts = this.plugin.posts();
+    const drafts = posts.filter((it) => it.draft);
+    const published = posts.filter((it) => !it.draft);
+    if (drafts.length) this.group("草稿", drafts, false);
+    for (const [tag, list] of groupByTag(published)) {
+      this.group(tag, list, tag !== UNTAGGED);
+    }
+    if (!posts.length) contentEl.createEl("p", { text: "还没有文章" });
+  }
+
+  group(name, posts, editable) {
+    const box = this.contentEl.createEl("details");
+    box.open = !this.closed.has(name);
+    box.style.marginBottom = "0.6em";
+    box.ontoggle = () =>
+      box.open ? this.closed.delete(name) : this.closed.add(name);
+    const head = box.createEl("summary");
+    head.style.cursor = "pointer";
+    head.createEl("strong", { text: name });
+    head.createSpan({ text: ` ${posts.length} ` }).style.color =
+      "var(--text-muted)";
+    if (editable) {
+      this.link(
+        head,
+        "管理",
+        () => new ManageTagModal(this.plugin, name, posts).open(),
+      );
+    }
+    for (const post of posts) {
+      const row = box.createDiv();
+      row.style.cssText =
+        "display:flex;gap:8px;justify-content:space-between;padding:3px 0 3px 1.1em";
+      const title = row.createEl("a", { text: post.title });
+      title.title = post.file.name;
+      title.onclick = () =>
+        this.app.workspace.getLeaf(false).openFile(post.file);
+      this.link(row, "标签", () => new EditTagsModal(this.plugin, post).open());
+    }
+  }
+
+  link(parent, text, action) {
+    const link = parent.createEl("a", { text });
+    link.style.cssText =
+      "flex-shrink:0;font-size:var(--font-ui-smaller);color:var(--text-faint)";
+    link.onclick = (event) => {
+      event.preventDefault(); // Do not toggle the enclosing <details>.
+      action();
+    };
+  }
+}
+
 class NewPostModal extends Modal {
   constructor(plugin) {
     super(plugin.app);
@@ -67,33 +281,7 @@ class NewPostModal extends Modal {
       input.inputEl.style.width = "100%";
       setTimeout(() => input.inputEl.focus(), 0);
     });
-    let tagInput;
-    new Setting(contentEl)
-      .setName("标签")
-      .setDesc("多个标签用逗号分隔，可以留空")
-      .addText((input) => {
-        tagInput = input;
-        input.onChange((v) => this.tags = v);
-        input.inputEl.style.width = "100%";
-      });
-
-    const known = this.plugin.knownTags();
-    if (known.length) {
-      const row = contentEl.createDiv();
-      row.style.cssText =
-        "display:flex;flex-wrap:wrap;gap:6px;margin-bottom:1em";
-      for (const tag of known) {
-        row.createEl("button", { text: tag }).onclick = () => {
-          const tags = splitTags(this.tags);
-          this.tags = (tags.includes(tag)
-            ? tags.filter((it) =>
-              it !== tag
-            )
-            : [...tags, tag]).join(", ");
-          tagInput.setValue(this.tags);
-        };
-      }
-    }
+    addTagField(contentEl, this.plugin.knownTags(), "", (v) => this.tags = v);
 
     new Setting(contentEl).addButton((button) =>
       button.setButtonText("创建").setCta().onClick(() => this.submit())
@@ -180,9 +368,31 @@ module.exports = class BlogPublisher extends Plugin {
     const publish = () => this.confirmPublish();
     this.addCommand({ id: "new", name: "新建文章", callback: create });
     this.addCommand({ id: "publish", name: "发布当前文章", callback: publish });
+    const show = () => this.showPosts();
+    this.registerView(VIEW, (leaf) => new PostsView(leaf, this));
+    this.addCommand({ id: "posts", name: "按标签查看文章", callback: show });
+    const refresh = debounce(() => {
+      for (const leaf of this.app.workspace.getLeavesOfType(VIEW)) {
+        if (leaf.view instanceof PostsView) leaf.view.render();
+      }
+    }, 300);
+    this.app.workspace.onLayoutReady(() => {
+      this.registerEvent(this.app.metadataCache.on("changed", refresh));
+      this.registerEvent(this.app.metadataCache.on("resolved", refresh));
+      this.registerEvent(this.app.vault.on("rename", refresh));
+      this.registerEvent(this.app.vault.on("delete", refresh));
+      refresh();
+    });
+    this.addRibbonIcon("tags", "按标签查看文章", show);
     this.addRibbonIcon("file-plus", "新建文章", create);
     this.addRibbonIcon("upload", "发布当前文章", publish);
-    for (const [text, action] of [["＋ 新文章", create], ["↑ 发布", publish]]) {
+    for (
+      const [text, action] of [
+        ["☰ 文章", show],
+        ["＋ 新文章", create],
+        ["↑ 发布", publish],
+      ]
+    ) {
       const item = this.addStatusBarItem();
       item.setText(text);
       item.addClass("mod-clickable");
@@ -196,16 +406,58 @@ module.exports = class BlogPublisher extends Plugin {
     return path.resolve(fs.realpathSync(path.join(vault, POSTS)), "../..");
   }
 
+  /** Posts and drafts, newest first. */
+  posts() {
+    return this.app.vault.getMarkdownFiles()
+      .filter((file) => [DRAFTS, POSTS].includes(file.parent.path))
+      .map((file) => {
+        const cache = this.app.metadataCache.getFileCache(file) || {};
+        const heading = (cache.headings || []).find((it) => it.level === 1);
+        // Not `getAllTags`: Obsidian rejects tags with spaces, the site does not.
+        const value = cache.frontmatter && cache.frontmatter.tags;
+        const list = Array.isArray(value) ? value : [value];
+        return {
+          file,
+          title: heading ? heading.heading : file.basename,
+          tags: [
+            ...new Set(
+              list.flatMap((it) => it == null ? [] : splitTags(`${it}`)),
+            ),
+          ],
+          draft: file.parent.path === DRAFTS,
+        };
+      })
+      .sort((a, b) => b.file.name.localeCompare(a.file.name));
+  }
+
   knownTags() {
-    const tags = new Set();
-    for (const file of this.app.vault.getMarkdownFiles()) {
-      if (file.parent.path !== POSTS) continue;
-      const cache = this.app.metadataCache.getFileCache(file);
-      const value = cache && cache.frontmatter && cache.frontmatter.tags;
-      const list = Array.isArray(value) ? value : splitTags(`${value || ""}`);
-      for (const tag of list) if (tag) tags.add(`${tag}`);
+    const tags = new Set(this.posts().flatMap((it) => it.tags));
+    return [...tags].sort((a, b) => a.localeCompare(b, "zh-CN"));
+  }
+
+  async setTags(changes) {
+    let done = 0;
+    try {
+      for (const [file, tags] of changes) {
+        await this.app.fileManager.processFrontMatter(file, (matter) => {
+          matter.tags = tags;
+        });
+        done++;
+      }
+      new Notice(`已更新 ${done} 篇文章的标签`);
+    } catch (error) {
+      new Notice(`更新了 ${done} 篇后出错：${error.message}`, 10000);
     }
-    return [...tags].sort();
+  }
+
+  async showPosts() {
+    const { workspace } = this.app;
+    let leaf = workspace.getLeavesOfType(VIEW)[0];
+    if (!leaf) {
+      leaf = workspace.getLeftLeaf(false);
+      await leaf.setViewState({ type: VIEW, active: true });
+    }
+    workspace.revealLeaf(leaf);
   }
 
   async createPost(title, tags) {
@@ -293,4 +545,4 @@ module.exports = class BlogPublisher extends Plugin {
     }
   }
 };
-module.exports.check = check;
+Object.assign(module.exports, { check, groupByTag, replaceTag });

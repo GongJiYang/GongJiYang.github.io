@@ -7,7 +7,8 @@ Markdown、标签分类、Obsidian 写作和自动发布流程。
 
 ## 日常写作
 
-文章在 Obsidian 的 `~/Documents/Blog` 库中编辑，仓库位于 `~/GongJiYang.github.io`：
+文章在 Obsidian 的 `~/Documents/Blog` 库中编辑，仓库位于
+`~/GongJiYang.github.io`：
 
 ```text
 ~/Documents/Blog/
@@ -40,13 +41,18 @@ tags:
 第一段正文会作为首页和订阅源中的摘要。
 ```
 
-标签也可以写成一行 `tags: Language, Learning`。源文件可以是 `.md` 或上游兼容的 `.dj`。
+标签也可以写成一行 `tags: Language, Learning`。源文件可以是 `.md` 或上游兼容的
+`.dj`。
 
 ### 发布文章
 
 点击状态栏的“↑ 发布”并确认：文章会从 `drafts` 移到 `posts`，并立即构建和推送，约
-1～2 分钟后上线。这两个按钮来自本地插件 `tools/obsidian-blog-publisher`，它链接在
+1～2 分钟后上线。这些按钮来自本地插件 `tools/obsidian-blog-publisher`，它链接在
 `~/Documents/Blog/.obsidian/plugins/blog-publisher`。
+
+状态栏的“☰
+文章”会打开按标签分组的文章面板，可以修改单篇文章的标签，也可以给标签
+改名、合并或移除。
 
 也可以手动把文章移到 `posts`，等待自动发布。文件名必须是 `YYYY-MM-DD-slug.md`，
 否则整个网站会构建失败。
@@ -65,14 +71,16 @@ LaunchAgent `com.gongjiyang.blog-autopublish` 每分钟检查一次 `content/pos
 ### 图片和语法
 
 图片粘贴后保存在 `assets`，以 `../assets/image.png` 引用，构建时转换为
-`/assets/image.png`。只在草稿中使用的新图片不会被发布。指向本机其他位置的图片会在发布前复制进 `content/assets`。
+`/assets/image.png`。只在草稿中使用的新图片不会被发布。指向本机其他位置的图片会在发布前复制进
+`content/assets`。
 
 网站不支持 Obsidian 的 `[[双链]]`、`![[嵌入]]`、callout 和 `==高亮==`。
 链接站内文章时使用网址，例如 `/2026/09/04/ctm.html`。
 
 ## 安全删除文章
 
-不要直接在 Obsidian 或 Finder 中删除、重命名已发布的文章，也不要直接删除 `content/assets`
+不要直接在 Obsidian 或 Finder 中删除、重命名已发布的文章，也不要直接删除
+`content/assets`
 中的图片。直接删除会被自动发布程序拒绝，其他尚未发布的文章和图片也会
 暂停上传，防止误删立即同步到网站。
 
@@ -94,7 +102,8 @@ delete: true
 
 ## 本地使用
 
-需要 Deno 2、Git、GitHub CLI，以及已经配置好写入权限的 `origin` 远端。新建文章脚本和 LaunchAgent 仅用于 macOS；站点构建本身可在其他系统运行。
+需要 Deno 2、Git、GitHub CLI，以及已经配置好写入权限的 `origin`
+远端。新建文章脚本和 LaunchAgent 仅用于 macOS；站点构建本身可在其他系统运行。
 
 ```console
 # 构建到 out/www
