@@ -1,5 +1,5 @@
 ---
-tags: 编程范式
+tags: 计算机
 typora-copy-images-to: ../assets
 ---
 

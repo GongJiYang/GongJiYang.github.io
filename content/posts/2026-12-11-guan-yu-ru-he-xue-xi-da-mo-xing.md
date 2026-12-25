@@ -1,5 +1,5 @@
 ---
-tags: Plan
+tags: 学习
 typora-copy-images-to: ../assets
 ---
 

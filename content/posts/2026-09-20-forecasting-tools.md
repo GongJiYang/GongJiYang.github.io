@@ -1,5 +1,5 @@
 ---
-tags: cool
+tags: AI
 typora-copy-images-to: ../assets
 ---
 

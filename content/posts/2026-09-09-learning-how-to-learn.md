@@ -1,5 +1,5 @@
 ---
-tags: 方法论
+tags: 学习
 typora-copy-images-to: ../assets
 ---
 

@@ -1,5 +1,5 @@
 ---
-tags: Talk with AI
+tags: 随笔
 typora-copy-images-to: ../assets
 ---
 

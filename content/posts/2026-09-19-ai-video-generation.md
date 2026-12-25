@@ -1,5 +1,5 @@
 ---
-tags: AIGC
+tags: AI
 typora-copy-images-to: ../assets
 ---
 

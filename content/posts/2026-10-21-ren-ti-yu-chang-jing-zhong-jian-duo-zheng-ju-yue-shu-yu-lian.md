@@ -1,5 +1,5 @@
 ---
-tags: 研究方向
+tags: AI
 typora-copy-images-to: ../assets
 ---
 

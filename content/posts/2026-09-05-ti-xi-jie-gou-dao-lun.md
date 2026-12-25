@@ -1,5 +1,5 @@
 ---
-tags: 体系结构导论
+tags: 计算机
 typora-copy-images-to: ../assets
 ---
 
