@@ -3,21 +3,36 @@
 个人博客源码，网站地址为
 [gongjiyang.github.io](https://gongjiyang.github.io)。站点生成器和设计基于
 [matklad/matklad.github.io](https://github.com/matklad/matklad.github.io)，并增加了
-Markdown、标签分类、Typora 写作和自动发布流程。
+Markdown、标签分类、Obsidian 写作和自动发布流程。
 
 ## 日常写作
 
+文章在 Obsidian 的 `~/Documents/Blog` 库中编辑，仓库位于 `~/GongJiYang.github.io`：
+
+```text
+~/Documents/Blog/
+  drafts/      草稿，只在本机，不进入仓库
+  templates/   文章模板，只在本机
+  posts/    -> ~/GongJiYang.github.io/content/posts
+  assets/   -> ~/GongJiYang.github.io/content/assets
+```
+
 ### 新建文章
 
-在 Typora 中按 `⌥⌘N`，或选择
-`Typora → 服务 → 新建博客文章`。依次输入标题和标签；多个标签可以用中文或英文逗号分隔，
-标签也可以留空。
+在 `drafts` 中新建笔记并插入“博客文章”模板，或运行：
 
-快捷操作会调用 `tools/new-post.js`，在 `content/posts` 中创建并打开文章：
+```console
+osascript -l JavaScript ~/GongJiYang.github.io/tools/new-post.js
+```
+
+脚本会询问标题和标签，在 `drafts` 中创建文章并用 Obsidian 打开。文件名格式为
+`YYYY-MM-DD-pinyin-slug.md`，中文标题会转换为拼音；同名时追加 `-2`、`-3`。
 
 ```markdown
 ---
-tags: systems, learning
+tags:
+  - systems
+  - learning
 ---
 
 # Post title
@@ -25,47 +40,35 @@ tags: systems, learning
 第一段正文会作为首页和订阅源中的摘要。
 ```
 
-文件名格式为
-`YYYY-MM-DD-pinyin-slug.md`。中文标题会转换为拼音，过长的名称会截断；
-如果当天已有同名文章，则自动追加 `-2`、`-3`。普通的 `⌘N`
-仍可用于新建非博客文档。
+标签也可以写成一行 `tags: Language, Learning`。源文件可以是 `.md` 或上游兼容的 `.dj`。
 
-源文件可以是 `.md` 或上游兼容的 `.dj` 文件。Front Matter
-中的标签既可以写在一行：
+### 发布文章
 
-```yaml
-tags: Language, Learning
-```
+写完后把文章从 `drafts` 移到 `posts`。文件名必须是 `YYYY-MM-DD-slug.md`，
+否则整个网站会构建失败。
 
-也可以写成列表：
-
-```yaml
-tags:
-  - Language
-  - Learning
-```
-
-### 插入图片
-
-新文章自带 `typora-copy-images-to: ../assets`。万一图片仍落在本机路径，自动发布会在发布前把它复制进 `content/assets` 并改好路径。文章中的
-`../assets/image.png` 会在构建时转换为网站路径 `/assets/image.png`。
-
-### 保存和上传
-
-Typora 使用 macOS 原生自动保存。LaunchAgent `com.gongjiyang.blog-autopublish`
-每分钟检查一次 `content/posts` 和 `content/assets`：
+LaunchAgent `com.gongjiyang.blog-autopublish` 每分钟检查一次 `content/posts` 和
+`content/assets`：
 
 1. 只要任一文件在最近十分钟内修改过，就继续等待。
-2. 连续十分钟没有修改后，运行 `deno task build`。
-3. 构建成功才会提交文章和图片，随后执行 `git pull --rebase` 和 `git push`。
+2. 连续十分钟没有修改后，运行 `deno task build`；失败则不提交。
+3. 提交文章和图片。远端有新提交时先 `git pull --rebase`，再 `git push`。
 4. GitHub Actions 再次构建并部署 GitHub Pages。
 
-因此文章通常在最后一次保存后的 **11～13 分钟**上线。继续编辑会重新计算十分钟。
-构建失败时不会提交或推送。
+因此文章通常在最后一次保存后的 **11～13 分钟**上线。变基遇到冲突时会撤销变基并
+保留本地提交，需要手动处理。
+
+### 图片和语法
+
+图片粘贴后保存在 `assets`，以 `../assets/image.png` 引用，构建时转换为
+`/assets/image.png`。指向本机其他位置的图片会在发布前复制进 `content/assets`。
+
+网站不支持 Obsidian 的 `[[双链]]`、`![[嵌入]]`、callout 和 `==高亮==`。
+链接站内文章时使用网址，例如 `/2026/09/04/ctm.html`。
 
 ## 安全删除文章
 
-不要直接在 Typora 或 Finder 中删除已发布的文章，也不要直接删除 `content/assets`
+不要直接在 Obsidian 或 Finder 中删除、重命名已发布的文章，也不要直接删除 `content/assets`
 中的图片。直接删除会被自动发布程序拒绝，其他尚未发布的文章和图片也会
 暂停上传，防止误删立即同步到网站。
 
@@ -87,8 +90,7 @@ delete: true
 
 ## 本地使用
 
-需要 Deno 2、Git、GitHub CLI，以及已经配置好写入权限的 `origin` 远端。Typora
-快捷操作和 LaunchAgent 仅用于 macOS；站点构建本身可在其他系统运行。
+需要 Deno 2、Git、GitHub CLI，以及已经配置好写入权限的 `origin` 远端。新建文章脚本和 LaunchAgent 仅用于 macOS；站点构建本身可在其他系统运行。
 
 ```console
 # 构建到 out/www

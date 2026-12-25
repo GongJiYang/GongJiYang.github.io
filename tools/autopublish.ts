@@ -29,10 +29,32 @@ async function git_output(args: string[]): Promise<Deno.CommandOutput> {
     stderr: "inherit",
   }).output();
 }
+
+/** Integrate remote commits, if any, then push. */
+async function sync_and_push(): Promise<void> {
+  await run("git", ["fetch", "origin", "main"]);
+  const behind = await git_output([
+    "rev-list",
+    "--count",
+    "HEAD..origin/main",
+  ]);
+  if (!behind.success) Deno.exit(behind.code);
+  if (decoder.decode(behind.stdout).trim() !== "0") {
+    try {
+      await run("git", ["pull", "--rebase", "--autostash", "origin", "main"]);
+    } catch (error) {
+      // Leave the local commit intact so that the conflict can be fixed by hand.
+      await run("git", ["rebase", "--abort"], [0, 128]);
+      throw error;
+    }
+  }
+  await run("git", ["push", "origin", "main"]);
+}
+
 const ahead = await git_output(["rev-list", "--count", "origin/main..HEAD"]);
 if (ahead.success && decoder.decode(ahead.stdout).trim() !== "0") {
   console.log("Retrying unpublished local commit");
-  await run("git", ["push", "origin", "main"]);
+  await sync_and_push();
   Deno.exit(0);
 }
 
@@ -112,7 +134,7 @@ for (const path of changed_paths) {
   }
 }
 
-console.log(`Publishing ${changed_paths.length} Typora change(s)`);
+console.log(`Publishing ${changed_paths.length} blog change(s)`);
 await run(Deno.execPath(), ["task", "build"]);
 for (const path of marked_for_deletion) {
   await Deno.remove(`${root}/${path}`);
@@ -125,6 +147,6 @@ if (staged.code === 0) Deno.exit(0);
 if (staged.code !== 1) Deno.exit(staged.code);
 
 const date = new Date().toISOString().slice(0, 10);
-await run("git", ["commit", "-m", `publish: Typora changes ${date}`]);
-await run("git", ["push", "origin", "main"]);
-console.log("Published Typora changes");
+await run("git", ["commit", "-m", `publish: blog changes ${date}`]);
+await sync_and_push();
+console.log("Published blog changes");

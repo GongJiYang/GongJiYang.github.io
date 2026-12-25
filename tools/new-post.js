@@ -3,7 +3,10 @@ ObjC.import("Foundation");
 const app = Application.currentApplication();
 app.includeStandardAdditions = true;
 
-const postsDirectory = "/Users/gjy/GongJiYang.github.io/content/posts";
+const home = ObjC.unwrap($.NSHomeDirectory());
+const vaultName = "Blog";
+const draftsDirectory = `${home}/Documents/${vaultName}/drafts`;
+const postsDirectory = `${home}/GongJiYang.github.io/content/posts`;
 
 function prompt(message, defaultAnswer, button) {
   return app.displayDialog(message, {
@@ -55,12 +58,15 @@ function localDate(date) {
 function availablePath(directory, stem) {
   const manager = $.NSFileManager.defaultManager;
   let suffix = 1;
-  let path;
+  let name;
   do {
-    path = `${directory}/${stem}${suffix === 1 ? "" : `-${suffix}`}.md`;
+    name = `${stem}${suffix === 1 ? "" : `-${suffix}`}.md`;
     suffix++;
-  } while (manager.fileExistsAtPath(path));
-  return path;
+  } while (
+    manager.fileExistsAtPath(`${directory}/${name}`) ||
+    manager.fileExistsAtPath(`${postsDirectory}/${name}`)
+  );
+  return `${directory}/${name}`;
 }
 
 function createPost(title, tags, directory, shouldOpen) {
@@ -68,10 +74,11 @@ function createPost(title, tags, directory, shouldOpen) {
     .split(/[，,]/)
     .map((tag) => tag.trim())
     .filter(Boolean)
-    .join(", ");
+    .map((tag) => `\n  - ${tag}`)
+    .join("");
   const stem = `${localDate(new Date())}-${slugify(title)}`;
   const path = availablePath(directory, stem);
-  const content = `---\ntags: ${normalizedTags}\ntypora-copy-images-to: ../assets\n---\n\n# ${title}\n\n`;
+  const content = `---\ntags:${normalizedTags}\n---\n\n# ${title}\n\n`;
   const error = Ref();
   const written = $.NSString.stringWithString(content)
     .writeToFileAtomicallyEncodingError(
@@ -87,7 +94,11 @@ function createPost(title, tags, directory, shouldOpen) {
   }
 
   if (shouldOpen) {
-    app.doShellScript(`/usr/bin/open -a Typora ${shellQuote(path)}`);
+    const file = `drafts/${path.split("/").pop()}`;
+    const url = `obsidian://open?vault=${encodeURIComponent(vaultName)}&file=${
+      encodeURIComponent(file)
+    }`;
+    app.doShellScript(`/usr/bin/open ${shellQuote(url)}`);
   }
   return path;
 }
@@ -100,7 +111,7 @@ function run(argv) {
     const tags = interactive
       ? prompt("标签（多个标签用逗号分隔，可以留空）", "", "创建")
       : (argv[1] || "");
-    const directory = argv[2] || postsDirectory;
+    const directory = argv[2] || draftsDirectory;
     return createPost(title, tags, directory, interactive);
   } catch (error) {
     if (isCanceled(error)) return "";
