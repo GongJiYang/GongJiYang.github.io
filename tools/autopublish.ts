@@ -4,6 +4,17 @@ const IDLE_MS = 10 * 60 * 1000;
 const root = await Deno.realPath(new URL("..", import.meta.url));
 const decoder = new TextDecoder();
 
+// `--now content/posts/a.md` publishes just that post, without the idle wait.
+const now_paths = Deno.args[0] === "--now" ? Deno.args.slice(1) : [];
+const publish_now = now_paths.length > 0;
+
+// The LaunchAgent and the Obsidian button may run at the same time.
+const lock = await Deno.open(`${root}/.git/autopublish.lock`, {
+  create: true,
+  write: true,
+});
+await lock.lock(true);
+
 async function run(
   program: string,
   args: string[],
@@ -55,12 +66,13 @@ const ahead = await git_output(["rev-list", "--count", "origin/main..HEAD"]);
 if (ahead.success && decoder.decode(ahead.stdout).trim() !== "0") {
   console.log("Retrying unpublished local commit");
   await sync_and_push();
-  Deno.exit(0);
+  if (!publish_now) Deno.exit(0);
 }
 
 const status = await git_output([
   "status",
   "--porcelain=v1",
+  "--untracked-files=all",
   "-z",
   "--",
   "content/posts",
@@ -69,13 +81,44 @@ const status = await git_output([
 if (!status.success) Deno.exit(status.code);
 
 const records = decoder.decode(status.stdout).split("\0").filter(Boolean);
-const changes = records
+const all_changes = records
   .filter((record) => record.length > 3 && record[2] === " ")
   .map((record) => ({
     status: record.slice(0, 2),
     path: record.slice(3),
   }));
-if (changes.length === 0) Deno.exit(0);
+
+/** Text of the posts whose images may be published by this run. */
+async function post_texts(): Promise<string[]> {
+  const paths = [...now_paths];
+  if (!publish_now) {
+    for await (const entry of Deno.readDir(`${root}/content/posts`)) {
+      if (entry.isFile) paths.push(`content/posts/${entry.name}`);
+    }
+  }
+  return await Promise.all(
+    paths.map((path) => Deno.readTextFile(`${root}/${path}`)),
+  );
+}
+
+const texts = all_changes.length > 0 ? await post_texts() : [];
+const changes = all_changes.filter(({ status, path }) => {
+  if (path.startsWith("content/assets/")) {
+    // Images pasted into private drafts live here too: leave them alone until
+    // a post uses them.
+    if (status !== "??" && !publish_now) return true;
+    const name = path.slice("content/assets/".length);
+    return texts.some((text) =>
+      text.includes(name) || text.includes(encodeURI(name)) ||
+      text.replaceAll("%20", " ").includes(name)
+    );
+  }
+  return !publish_now || now_paths.includes(path);
+});
+if (changes.length === 0) {
+  if (publish_now) console.log("Nothing to publish");
+  Deno.exit(0);
+}
 
 const deleted_paths = changes
   .filter((change) => change.status.includes("D"))
@@ -94,13 +137,14 @@ const changed_paths = changes.map((change) => change.path);
 const now = Date.now();
 for (const path of changed_paths) {
   const stat = await Deno.stat(`${root}/${path}`);
-  if (stat.mtime && now - stat.mtime.getTime() < IDLE_MS) {
+  if (!publish_now && stat.mtime && now - stat.mtime.getTime() < IDLE_MS) {
     console.log(`Waiting for ten idle minutes: ${path}`);
     Deno.exit(0);
   }
 }
 
-const marked_for_deletion = [];
+const marked_for_deletion: string[] = [];
+const copied_images: string[] = [];
 for (const path of changed_paths) {
   if (!/^content\/posts\/.+\.(?:dj|md)$/.test(path)) continue;
   const source = await Deno.readTextFile(`${root}/${path}`);
@@ -129,6 +173,7 @@ for (const path of changed_paths) {
     `${root}/${path}`,
     `${root}/content/assets`,
   );
+  copied_images.push(...copied);
   for (const file of copied) {
     console.log(`Copied local image: ${file.split("/").pop()}`);
   }
@@ -140,7 +185,20 @@ for (const path of marked_for_deletion) {
   await Deno.remove(`${root}/${path}`);
   console.log(`Deleting marked post: ${path}`);
 }
-await run("git", ["add", "--", "content/posts", "content/assets"]);
+if (marked_for_deletion.length > 0) {
+  await run("git", [
+    "rm",
+    "--cached",
+    "--quiet",
+    "--ignore-unmatch",
+    "--",
+    ...marked_for_deletion,
+  ]);
+}
+const paths_to_add = changed_paths
+  .filter((path) => !marked_for_deletion.includes(path))
+  .concat(copied_images);
+if (paths_to_add.length > 0) await run("git", ["add", "--", ...paths_to_add]);
 
 const staged = await git_output(["diff", "--cached", "--quiet"]);
 if (staged.code === 0) Deno.exit(0);
