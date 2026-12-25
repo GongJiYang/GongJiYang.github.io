@@ -19,7 +19,7 @@ Markdown、标签分类、Obsidian 写作和自动发布流程。
 
 ### 新建文章
 
-在 `drafts` 中新建笔记并插入“博客文章”模板，或运行：
+点击 Obsidian 状态栏的“＋ 新文章”，填写标题和标签。也可以在终端运行：
 
 ```console
 osascript -l JavaScript ~/GongJiYang.github.io/tools/new-post.js
@@ -44,7 +44,11 @@ tags:
 
 ### 发布文章
 
-写完后把文章从 `drafts` 移到 `posts`。文件名必须是 `YYYY-MM-DD-slug.md`，
+点击状态栏的“↑ 发布”并确认：文章会从 `drafts` 移到 `posts`，并立即构建和推送，约
+1～2 分钟后上线。这两个按钮来自本地插件 `tools/obsidian-blog-publisher`，它链接在
+`~/Documents/Blog/.obsidian/plugins/blog-publisher`。
+
+也可以手动把文章移到 `posts`，等待自动发布。文件名必须是 `YYYY-MM-DD-slug.md`，
 否则整个网站会构建失败。
 
 LaunchAgent `com.gongjiyang.blog-autopublish` 每分钟检查一次 `content/posts` 和
@@ -61,7 +65,7 @@ LaunchAgent `com.gongjiyang.blog-autopublish` 每分钟检查一次 `content/pos
 ### 图片和语法
 
 图片粘贴后保存在 `assets`，以 `../assets/image.png` 引用，构建时转换为
-`/assets/image.png`。指向本机其他位置的图片会在发布前复制进 `content/assets`。
+`/assets/image.png`。只在草稿中使用的新图片不会被发布。指向本机其他位置的图片会在发布前复制进 `content/assets`。
 
 网站不支持 Obsidian 的 `[[双链]]`、`![[嵌入]]`、callout 和 `==高亮==`。
 链接站内文章时使用网址，例如 `/2026/09/04/ctm.html`。

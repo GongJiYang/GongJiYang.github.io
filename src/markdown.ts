@@ -14,6 +14,26 @@ const md = new MarkdownIt({
   typographer: false,
 });
 
+// CommonMark does not treat `中文**“引号”**中文` as emphasis, because the
+// delimiter sits between a letter and punctuation. Chinese has no spaces
+// between words, so let `*` open after, and close before, a CJK character.
+const cjk =
+  /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u;
+const InlineState = md.inline.State;
+const scanDelims = InlineState.prototype.scanDelims;
+InlineState.prototype.scanDelims = function (
+  start: number,
+  canSplitWord: boolean,
+) {
+  const result = scanDelims.call(this, start, canSplitWord);
+  if (this.src[start] !== "*") return result;
+  const before = this.src[start - 1] ?? " ";
+  const after = this.src[start + result.length] ?? " ";
+  if (cjk.test(before) && !/\s/.test(after)) result.can_open = true;
+  if (cjk.test(after) && !/\s/.test(before)) result.can_close = true;
+  return result;
+};
+
 md.core.ruler.after(
   "linkify",
   "ascii_linkify_end",

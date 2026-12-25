@@ -231,3 +231,20 @@ Deno.test("heading IDs are unique and metadata uses plain text", () => {
     throw new Error(JSON.stringify(ctx));
   }
 });
+
+Deno.test("emphasis works next to CJK text and punctuation", () => {
+  const html = (source: string) => render(parse(source), {}).value;
+  for (
+    const [source, expected] of [
+      ["本质是**“计算（How）”**的", "本质是<strong>“计算（How）”</strong>的"],
+      ["于**等价（Eq）**的结果", "于<strong>等价（Eq）</strong>的结果"],
+      ["a **b** c", "a <strong>b</strong> c"],
+    ]
+  ) {
+    const actual = html(source);
+    if (!actual.includes(expected)) throw new Error(actual);
+  }
+  if (html("乘 2 ** 3 ** 4").includes("<strong>")) {
+    throw new Error("spaced asterisks must stay literal");
+  }
+});

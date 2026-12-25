@@ -38,6 +38,7 @@ footer {
     }
 }
 
+article { overflow-wrap: break-word; }
 article > *, article > section > *, figure.blockquote { max-width: 55ch; }
 article > section, article > figure, article > section > figure { max-width: 80ch; }
 
