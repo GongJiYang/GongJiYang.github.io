@@ -120,12 +120,18 @@ if (changes.length === 0) {
   Deno.exit(0);
 }
 
-const deleted_paths = changes
-  .filter((change) => change.status.includes("D"))
+// A renamed post shows up as a deletion plus a new file. Publishing only the
+// new one would leave both online, so check every post even with `--now`.
+const deleted_paths = all_changes
+  .filter(({ status, path }) =>
+    status.includes("D") &&
+    (!publish_now || path.startsWith("content/posts/"))
+  )
   .map((change) => change.path);
 if (deleted_paths.length > 0) {
   console.error(
-    "Refusing to publish files deleted directly. Restore every listed file. " +
+    "Refusing to publish files deleted or renamed directly. " +
+      "Restore every listed file under its original name. " +
       "For an intentional article deletion, restore the post first and add " +
       "`delete: true` to its front matter:\n" +
       deleted_paths.map((path) => `- ${path}`).join("\n"),
@@ -137,7 +143,12 @@ const changed_paths = changes.map((change) => change.path);
 const now = Date.now();
 for (const path of changed_paths) {
   const stat = await Deno.stat(`${root}/${path}`);
-  if (!publish_now && stat.mtime && now - stat.mtime.getTime() < IDLE_MS) {
+  // Moving a draft into `posts` keeps its mtime but updates its ctime.
+  const touched = Math.max(
+    stat.mtime?.getTime() ?? 0,
+    stat.ctime?.getTime() ?? 0,
+  );
+  if (!publish_now && now - touched < IDLE_MS) {
     console.log(`Waiting for ten idle minutes: ${path}`);
     Deno.exit(0);
   }
