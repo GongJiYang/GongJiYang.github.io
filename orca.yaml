@@ -1,0 +1,11 @@
+# Orca 工作区配置，字段说明：https://orca.dev/docs/model/orca-yaml
+# 依赖都在 vendor/ 中，无需安装；构建一次即可确认新工作区可用。
+scripts:
+  setup: |
+    deno task build
+
+defaultTabs:
+  - title: 终端
+  # 端口由系统分配，多个工作区可以同时预览；网址见该标签页的输出。
+  - title: 预览
+    command: deno task preview

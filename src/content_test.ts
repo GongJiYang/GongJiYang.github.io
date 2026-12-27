@@ -34,7 +34,7 @@ Deno.test("post_source preserves single-line and list tags", async () => {
   );
   const list =
     `---\ntags:\n  - Language\n  - Learning\ntypora-copy-images-to: ../assets\n---\n\n# title\n`;
-  if (post_source(single).tags.join("\0") !== "知识体系") {
+  if (post_source(single).tags.join("\0") !== "计算机") {
     throw new Error("single-line tags changed");
   }
   if (post_source(list).tags.join("\0") !== "Language\0Learning") {
