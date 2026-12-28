@@ -1,4 +1,13 @@
-const { ItemView, Modal, Notice, Plugin, Setting, TFile, debounce } = require(
+const {
+  ItemView,
+  Modal,
+  Notice,
+  Plugin,
+  Setting,
+  TFile,
+  debounce,
+  setTooltip,
+} = require(
   "obsidian",
 );
 const { execFile } = require("child_process");
@@ -113,7 +122,9 @@ function addTagField(parent, known, initial, onChange) {
   row.style.cssText = "display:flex;flex-wrap:wrap;gap:6px;margin-bottom:1em";
   for (const tag of known) {
     const button = row.createEl("button", { text: tag });
-    button.title = TAGS[tag] || "";
+    if (TAGS[tag]) {
+      setTooltip(button, TAGS[tag], { placement: "top", delay: 100 });
+    }
     button.onclick = () => {
       const tags = splitTags(value);
       update(
