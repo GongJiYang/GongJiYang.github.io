@@ -69,7 +69,7 @@ function availablePath(directory, stem) {
   return `${directory}/${name}`;
 }
 
-function createPost(title, tags, directory, shouldOpen) {
+function createPost(title, subtitle, tags, directory, shouldOpen) {
   const normalizedTags = tags
     .split(/[，,]/)
     .map((tag) => tag.trim())
@@ -78,7 +78,10 @@ function createPost(title, tags, directory, shouldOpen) {
     .join("");
   const stem = `${localDate(new Date())}-${slugify(title)}`;
   const path = availablePath(directory, stem);
-  const content = `---\ntags:${normalizedTags}\n---\n\n# ${title}\n\n`;
+  // A JSON string is also a valid YAML string.
+  const subtitleValue = subtitle ? ` ${JSON.stringify(subtitle)}` : "";
+  const content =
+    `---\nsubtitle:${subtitleValue}\ntags:${normalizedTags}\n---\n\n# ${title}\n\n`;
   const error = Ref();
   const written = $.NSString.stringWithString(content)
     .writeToFileAtomicallyEncodingError(
@@ -108,11 +111,14 @@ function run(argv) {
     const interactive = argv.length === 0;
     const title = interactive ? articleTitle() : argv[0].trim();
     if (!title) throw new Error("标题不能为空");
+    const subtitle = interactive
+      ? prompt("副标题（可以留空）", "", "下一步").trim()
+      : (argv[3] || "").trim();
     const tags = interactive
-      ? prompt("标签（多个标签用逗号分隔，可以留空）", "", "创建")
+      ? prompt("标签：道 理 势 法 术 技 器 学 思，选一个", "", "创建")
       : (argv[1] || "");
     const directory = argv[2] || draftsDirectory;
-    return createPost(title, tags, directory, interactive);
+    return createPost(title, subtitle, tags, directory, interactive);
   } catch (error) {
     if (isCanceled(error)) return "";
     if (argv.length === 0) {

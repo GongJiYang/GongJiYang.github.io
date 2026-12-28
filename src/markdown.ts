@@ -1,10 +1,15 @@
 // @ts-expect-error markdown-it's CommonJS declaration describes its ESM default export incorrectly.
 import MarkdownIt from "markdown-it";
 import { highlight } from "./highlight.ts";
-import { HtmlString, time_html } from "./templates.tsx";
+import { HtmlString, subtitle_html, time_html } from "./templates.tsx";
 
 type Token = ReturnType<InstanceType<typeof MarkdownIt>["parse"]>[number];
-type RenderCtx = { date?: Date; summary?: string; title?: string };
+type RenderCtx = {
+  date?: Date;
+  subtitle?: string;
+  summary?: string;
+  title?: string;
+};
 type TokenList = Token[] & { env?: Record<string, unknown> };
 
 const md = new MarkdownIt({
@@ -164,8 +169,8 @@ export function render(tokens: Token[], ctx: RenderCtx): HtmlString {
         ctx.title = text;
         out += ctx.date
           ? `<header>\n  <h1>${rendered}</h1>\n  ${
-            time_html(ctx.date, "meta")
-          }\n</header>\n`
+            subtitle_html(ctx.subtitle)
+          }${time_html(ctx.date, "meta")}\n</header>\n`
           : `<h1>${rendered}</h1>\n`;
       } else {
         while (sections.length && sections[sections.length - 1] >= level) {

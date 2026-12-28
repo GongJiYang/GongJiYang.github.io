@@ -1,5 +1,5 @@
 ---
-tags: AI
+tags: 思
 typora-copy-images-to: ../assets
 ---
 

@@ -185,6 +185,12 @@ dfn, .small-caps { font-style: normal; font-variant: small-caps; }
 
 .meta { display: block; color: #828282; font-family: "Open Sans", sans-serif; font-size: 1.5rem;}
 
+.subtitle {
+    margin: 0.25rem 0;
+    color: rgba(0, 0, 0, .65); font-size: 1.15rem; line-height: 1.4;
+    text-align: left;
+}
+
 .menu { font-weight: bold; }
 
 /* Special Cases */

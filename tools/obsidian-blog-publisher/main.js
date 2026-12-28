@@ -9,6 +9,18 @@ const DRAFTS = "drafts";
 const POSTS = "posts";
 const VIEW = "blog-posts";
 const UNTAGGED = "未分类";
+// The site's tags, from abstract to concrete; see README.md.
+const TAGS = {
+  道: "为什么、往哪去",
+  理: "背后的原理",
+  势: "趋势和时机",
+  法: "可照做的规范流程",
+  术: "策略和打法",
+  技: "动手实录和踩坑",
+  器: "工具介绍",
+  学: "学习路线和资料",
+  思: "随想和读后感",
+};
 const POST_NAME = /^\d{4}-\d{2}-\d{2}-.+\.md$/;
 
 function run(program, args, options = {}) {
@@ -35,6 +47,12 @@ function replaceTag(tags, from, to) {
   return [...new Set(tags.map((it) => it === from ? to : it).filter(Boolean))];
 }
 
+function compareTags(a, b) {
+  const order = Object.keys(TAGS);
+  const rank = (tag) => order.includes(tag) ? order.indexOf(tag) : order.length;
+  return rank(a) - rank(b) || a.localeCompare(b, "zh-CN");
+}
+
 /** [[tag, posts]], sorted by tag, with untagged posts last. */
 function groupByTag(posts) {
   const groups = new Map();
@@ -45,7 +63,7 @@ function groupByTag(posts) {
     }
   }
   return [...groups].sort(([a], [b]) =>
-    (a === UNTAGGED) - (b === UNTAGGED) || a.localeCompare(b, "zh-CN")
+    (a === UNTAGGED) - (b === UNTAGGED) || compareTags(a, b)
   );
 }
 
@@ -84,7 +102,7 @@ function addTagField(parent, known, initial, onChange) {
   };
   new Setting(parent)
     .setName("标签")
-    .setDesc("多个标签用逗号分隔，可以留空")
+    .setDesc("选一个最贴切的，鼠标停在按钮上看说明")
     .addText((text) => {
       input = text;
       text.setValue(initial).onChange(update);
@@ -94,7 +112,9 @@ function addTagField(parent, known, initial, onChange) {
   const row = parent.createDiv();
   row.style.cssText = "display:flex;flex-wrap:wrap;gap:6px;margin-bottom:1em";
   for (const tag of known) {
-    row.createEl("button", { text: tag }).onclick = () => {
+    const button = row.createEl("button", { text: tag });
+    button.title = TAGS[tag] || "";
+    button.onclick = () => {
       const tags = splitTags(value);
       update(
         (tags.includes(tag) ? replaceTag(tags, tag, "") : [...tags, tag])
@@ -270,6 +290,7 @@ class NewPostModal extends Modal {
     super(plugin.app);
     this.plugin = plugin;
     this.postTitle = "";
+    this.subtitle = "";
     this.tags = "";
   }
 
@@ -280,6 +301,10 @@ class NewPostModal extends Modal {
       input.setPlaceholder("文章标题").onChange((v) => this.postTitle = v);
       input.inputEl.style.width = "100%";
       setTimeout(() => input.inputEl.focus(), 0);
+    });
+    new Setting(contentEl).setName("副标题").addText((input) => {
+      input.setPlaceholder("可以留空").onChange((v) => this.subtitle = v);
+      input.inputEl.style.width = "100%";
     });
     addTagField(contentEl, this.plugin.knownTags(), "", (v) => this.tags = v);
 
@@ -305,7 +330,11 @@ class NewPostModal extends Modal {
     }
     this.busy = true;
     try {
-      await this.plugin.createPost(this.postTitle.trim(), this.tags);
+      await this.plugin.createPost(
+        this.postTitle.trim(),
+        this.subtitle.trim(),
+        this.tags,
+      );
       this.close();
     } catch (error) {
       new Notice(`创建失败：${error.message}`, 10000);
@@ -431,8 +460,8 @@ module.exports = class BlogPublisher extends Plugin {
   }
 
   knownTags() {
-    const tags = new Set(this.posts().flatMap((it) => it.tags));
-    return [...tags].sort((a, b) => a.localeCompare(b, "zh-CN"));
+    const used = this.posts().flatMap((it) => it.tags);
+    return [...new Set([...Object.keys(TAGS), ...used])].sort(compareTags);
   }
 
   async setTags(changes) {
@@ -460,7 +489,7 @@ module.exports = class BlogPublisher extends Plugin {
     workspace.revealLeaf(leaf);
   }
 
-  async createPost(title, tags) {
+  async createPost(title, subtitle, tags) {
     const drafts = path.join(this.app.vault.adapter.getBasePath(), DRAFTS);
     const created = await run("/usr/bin/osascript", [
       "-l",
@@ -469,6 +498,7 @@ module.exports = class BlogPublisher extends Plugin {
       title,
       tags,
       drafts,
+      subtitle,
     ]);
     const name = `${DRAFTS}/${path.basename(created.trim())}`;
     for (let i = 0; i < 30; i++) {

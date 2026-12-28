@@ -1,5 +1,5 @@
 ---
-tags: 计算机
+tags: 理
 typora-copy-images-to: ../assets
 ---
 

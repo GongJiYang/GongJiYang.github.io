@@ -79,7 +79,7 @@ async function main() {
 export function render_post(
   path: string,
   body: string,
-  ctx: { date?: Date; summary?: string; title?: string },
+  ctx: { date?: Date; subtitle?: string; summary?: string; title?: string },
 ): HtmlString {
   if (path.endsWith(".md")) return markdown.render(markdown.parse(body), ctx);
   return djot.render(djot.parse(body), ctx);
@@ -259,6 +259,7 @@ export type Post = {
   slug: string;
   date: Date;
   title: string;
+  subtitle: string;
   path: string;
   src: string;
   content: HtmlString;
@@ -266,13 +267,29 @@ export type Post = {
   tags: string[];
 };
 
+/** A one-line YAML string: plain, 'single' or "double" quoted. */
+function yaml_string(value: string): string {
+  value = value.trim();
+  if (/^'.*'$/.test(value)) return value.slice(1, -1).replaceAll("''", "'");
+  if (/^".*"$/.test(value)) {
+    try {
+      return JSON.parse(value);
+    } catch {
+      return value.slice(1, -1);
+    }
+  }
+  return value;
+}
+
 export function post_source(
   source: string,
-): { body: string; tags: string[]; deleted: boolean } {
+): { body: string; tags: string[]; subtitle: string; deleted: boolean } {
   const frontmatter = source.match(
     /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/,
   );
-  if (!frontmatter) return { body: source, tags: [], deleted: false };
+  if (!frontmatter) {
+    return { body: source, tags: [], subtitle: "", deleted: false };
+  }
 
   const tags: string[] = [];
   const add_tags = (value: string) => {
@@ -289,6 +306,8 @@ export function post_source(
 
   const lines = frontmatter[1].split(/\r?\n/);
   const deleted = lines.some((line) => /^delete:\s*true\s*$/i.test(line));
+  const subtitle_line = lines.find((line) => /^subtitle:(?:\s|$)/.test(line));
+  const subtitle = yaml_string(subtitle_line?.slice("subtitle:".length) ?? "");
   for (let i = 0; i < lines.length; i++) {
     const tag_line = lines[i].match(/^tags:\s*(.*)$/);
     if (!tag_line) continue;
@@ -308,6 +327,7 @@ export function post_source(
   return {
     body: source.slice(frontmatter[0].length),
     tags,
+    subtitle,
     deleted,
   };
 }
@@ -339,7 +359,12 @@ async function collect_posts(ctx: Ctx, filter: string): Promise<Post[]> {
     if (source.deleted) continue;
 
     t = performance.now();
-    const render_ctx = { date, summary: undefined, title: undefined };
+    const render_ctx = {
+      date,
+      subtitle: source.subtitle,
+      summary: undefined,
+      title: undefined,
+    };
     const html = render_post(file_path, source.body, render_ctx);
     ctx.parse_ms += performance.now() - t;
     ctx.render_ms += performance.now() - t;
@@ -351,6 +376,7 @@ async function collect_posts(ctx: Ctx, filter: string): Promise<Post[]> {
       slug,
       date,
       title: render_ctx.title!,
+      subtitle: source.subtitle,
       content: html,
       summary: render_ctx.summary!,
       tags: source.tags,

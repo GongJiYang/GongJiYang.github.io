@@ -1,5 +1,5 @@
 ---
-tags: AI
+tags: 器
 typora-copy-images-to: ../assets
 ---
 

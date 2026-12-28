@@ -1,5 +1,5 @@
 import { highlight } from "./highlight.ts";
-import { HtmlString, time_html } from "./templates.tsx";
+import { HtmlString, subtitle_html, time_html } from "./templates.tsx";
 
 import { parse as djot_parse } from "@djot/parse.ts";
 import { HTMLRenderer, renderHTML } from "@djot/html.ts";
@@ -27,6 +27,7 @@ export function parse(source: string): Doc {
 
 type RenderCtx = {
   date?: Date;
+  subtitle?: string;
   summary?: string;
   title?: string;
 };
@@ -51,7 +52,7 @@ export function render(doc: Doc, ctx: RenderCtx): HtmlString {
         return `
 <header>
   <h1${r.renderAttributes(node)}>${children}</h1>
-  ${date}
+  ${subtitle_html(ctx.subtitle)}${date}
 </header>
 `;
       } else {

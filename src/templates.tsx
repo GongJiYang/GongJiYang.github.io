@@ -10,6 +10,15 @@ const site_name = "GongJiYang";
 const author_name = "極";
 const blurb = "GongJiYang's Arts&Crafts";
 
+// Home page order of the tags, from abstract to concrete; see README.md.
+const tag_order = [..."道理势法术技器学思"];
+
+function compare_tags(left: string, right: string): number {
+  const rank = (tag: string) =>
+    tag_order.includes(tag) ? tag_order.indexOf(tag) : tag_order.length;
+  return rank(left) - rank(right) || left.localeCompare(right);
+}
+
 export function html_ugly(node: VNode, doctype = "<!DOCTYPE html>"): string {
   return `${doctype}\n${render(node)}`;
 }
@@ -148,6 +157,7 @@ export function PostList({ posts }: { posts: PostData[] }) {
       <h2>
         <a href={post.path}>{post.title}</a>
       </h2>
+      {post.subtitle && <p class="subtitle">{post.subtitle}</p>}
     </li>
   ));
 
@@ -160,7 +170,7 @@ export function PostList({ posts }: { posts: PostData[] }) {
     }
   }
   const tag_groups = [...posts_by_tag.entries()]
-    .sort(([left], [right]) => left.localeCompare(right))
+    .sort(([left], [right]) => compare_tags(left, right))
     .map(([tag, tagged_posts]) => (
       <section class="tag-group" id={`tag-${encodeURIComponent(tag)}`}>
         <h2>#{tag}</h2>
@@ -255,6 +265,11 @@ function yyyy_mm_dd(date: Date): string {
 
 export function time_html(date: Date, className: string) {
   return render(<Time date={date} className={className} />);
+}
+
+/** Goes below the title in the article header; empty without a subtitle. */
+export function subtitle_html(subtitle?: string): string {
+  return subtitle ? render(<p class="subtitle">{subtitle}</p>) : "";
 }
 
 export function Redirect({ path }: { path: string }) {

@@ -28,17 +28,34 @@ Deno.test("post front matter specifies Typora image directory", async () => {
   }
 });
 
-Deno.test("post_source preserves single-line and list tags", async () => {
-  const single = await Deno.readTextFile(
-    "content/posts/2026-09-03-x.md",
-  );
+Deno.test("post_source preserves single-line and list tags", () => {
+  const single = "---\ntags: 学\n---\n\n# title\n";
   const list =
     `---\ntags:\n  - Language\n  - Learning\ntypora-copy-images-to: ../assets\n---\n\n# title\n`;
-  if (post_source(single).tags.join("\0") !== "计算机") {
+  if (post_source(single).tags.join("\0") !== "学") {
     throw new Error("single-line tags changed");
   }
   if (post_source(list).tags.join("\0") !== "Language\0Learning") {
     throw new Error("list tags changed");
+  }
+});
+
+Deno.test("post_source reads the subtitle", () => {
+  for (
+    const [line, expected] of [
+      ["subtitle: 普通: 文字", "普通: 文字"],
+      ['subtitle: "带 \\"引号\\" 的"', '带 "引号" 的'],
+      ["subtitle: 'it''s'", "it's"],
+      ["subtitle:", ""],
+      ["subtitles: no", ""],
+    ]
+  ) {
+    const { subtitle, tags } = post_source(
+      `---\n${line}\ntags:\n  - 学\n---\n\n# title\n`,
+    );
+    if (subtitle !== expected || tags.join() !== "学") {
+      throw new Error(`${line}: ${subtitle} / ${tags}`);
+    }
   }
 });
 

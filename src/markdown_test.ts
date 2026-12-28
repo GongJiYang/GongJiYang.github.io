@@ -50,6 +50,18 @@ Deno.test("title, date and first paragraph metadata", () => {
   }
 });
 
+Deno.test("subtitle is escaped and shown between title and date", () => {
+  const date = new Date(Date.UTC(2026, 11, 14));
+  for (const path of ["post.md", "post.dj"]) {
+    const html = render_post(path, "# T\n\ntext", { date, subtitle: "a < b" })
+      .value;
+    if (!/<\/h1>\s*<p class="subtitle">a &lt; b<\/p>\s*<time/.test(html)) {
+      throw new Error(`${path}:\n${html}`);
+    }
+    check(render_post(path, "# T", { date }).value, "subtitle", false);
+  }
+});
+
 Deno.test("nested sections close before the next peer heading", () => {
   const html = render(
     parse("## Hello, World!\n\ntext\n\n### Sub 2.1\n\nx\n\n## 提问 (AI)\n\ny"),

@@ -1,5 +1,5 @@
 ---
-tags: 创业
+tags: 理
 typora-copy-images-to: ../assets
 ---
 

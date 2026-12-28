@@ -1,5 +1,5 @@
 ---
-tags: 学习
+tags: 学
 typora-copy-images-to: ../assets
 ---
 

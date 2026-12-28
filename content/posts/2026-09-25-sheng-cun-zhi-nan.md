@@ -1,5 +1,5 @@
 ---
-tags: 随笔
+tags: 术
 typora-copy-images-to: ../assets
 ---
 
