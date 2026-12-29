@@ -101,6 +101,7 @@
     "https://unpkg.com/@highlightjs/cdn-assets@11.6.0/es/highlight.min.js": "495e398cc92417822a668cbe520df26a97cd0610b257ab9f18527181ee7de26f",
     "https://unpkg.com/@highlightjs/cdn-assets@11.6.0/es/languages/latex.min.js": "25481e88e76264cb60af3e05100da8949dbeb7acc5a37575be954b64e5e39d84",
     "https://unpkg.com/@highlightjs/cdn-assets@11.6.0/es/languages/nix.min.js": "05f8036eff30127626bd9b15eac961ce417addf076816b93ddd09b567c6d0b02",
+    "https://unpkg.com/@highlightjs/cdn-assets@11.6.0/es/languages/powershell.min.js": "36bd7f8ec0f83d00bf3c027449e9065bba50fbc2081b61a56bf6797b61364436",
     "https://unpkg.com/@highlightjs/cdn-assets@11.6.0/es/languages/x86asm.min.js": "620cbc48d2c1e33bf59dc23556dd2dfc2b5aa8b09d7b462dc5fdb4d25d6756cb"
   }
 }

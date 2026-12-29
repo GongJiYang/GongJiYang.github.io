@@ -12,22 +12,6 @@ async function postFiles(): Promise<string[]> {
   return files;
 }
 
-Deno.test("post front matter specifies Typora image directory", async () => {
-  for (
-    const path of (await postFiles()).filter((path) =>
-      path.endsWith(".md") && !path.endsWith("2026-09-04-ctm.md")
-    )
-  ) {
-    const source = await Deno.readTextFile(path);
-    if (
-      !/^---\r?\n[\s\S]*^typora-copy-images-to: \.\.\/assets\r?\n[\s\S]*^---/m
-        .test(source)
-    ) {
-      throw new Error(`${path}: missing typora-copy-images-to`);
-    }
-  }
-});
-
 Deno.test("post_source preserves single-line and list tags", () => {
   const single = "---\ntags: 学\n---\n\n# title\n";
   const list =

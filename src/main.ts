@@ -2,6 +2,7 @@ import { debounce } from "@std/async/debounce";
 import * as djot from "./djot.ts";
 import * as markdown from "./markdown.ts";
 import * as blogroll from "./blogroll.ts";
+import { prepare_images } from "./images.ts";
 import {
   BlogRoll,
   feed_xml,
@@ -11,6 +12,7 @@ import {
   Post,
   PostList,
   Redirect,
+  sitemap_xml,
 } from "./templates.tsx";
 import { spell } from "./spell.ts";
 
@@ -161,6 +163,7 @@ async function build(params: {
     html_ugly(PostList({ posts })),
   );
   await update_file("out/www/feed.xml", feed_xml(posts));
+  await update_file("out/www/sitemap.xml", sitemap_xml(posts));
   for (const post of posts) {
     await update_file(
       `out/www${post.path}`,
@@ -189,6 +192,7 @@ async function build(params: {
 
   const paths = [
     "favicon.png",
+    "robots.txt",
     "css/*",
     "assets/*",
     "js/*",
@@ -367,6 +371,7 @@ async function collect_posts(ctx: Ctx, filter: string): Promise<Post[]> {
       title: undefined,
     };
     const html = render_post(file_path, source.body, render_ctx);
+    html.value = await prepare_images(html.value);
     ctx.parse_ms += performance.now() - t;
     ctx.render_ms += performance.now() - t;
 
@@ -379,7 +384,7 @@ async function collect_posts(ctx: Ctx, filter: string): Promise<Post[]> {
       title: render_ctx.title!,
       subtitle: source.subtitle,
       content: html,
-      summary: render_ctx.summary!,
+      summary: source.subtitle || render_ctx.summary || render_ctx.title!,
       tags: source.tags,
       path: `/${y}/${m}/${d}/${slug}.html`,
       src: `/${file_path.replace(/^\.\//, "")}`,

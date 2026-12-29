@@ -233,6 +233,12 @@ function plain(tokens: Token[]): string {
   ).join("");
 }
 
+/** Not just a link, or a label such as `参考：`. */
+function is_summary(text: string): boolean {
+  const words = text.replace(/https?:\/\/\S+/g, "").trim();
+  return words.length >= 6 && !/[:：]$/.test(words);
+}
+
 function slug(text: string): string {
   return text.replaceAll('"', "").replace(
     /[\][~!@#$%^&*(){}`,.<>\\|=+/?\s]+/g,
@@ -295,7 +301,10 @@ export function render(tokens: Token[], ctx: RenderCtx): HtmlString {
           md.renderer.renderInline(inline.children, md.options, env)
         }</figure>\n`;
       } else {
-        if (!ctx.summary) ctx.summary = plain(inline.children ?? []);
+        if (!ctx.summary) {
+          const text = plain(inline.children ?? []).trim();
+          if (is_summary(text)) ctx.summary = text;
+        }
         const rendered = md.renderer.renderInline(
           inline.children ?? [],
           md.options,

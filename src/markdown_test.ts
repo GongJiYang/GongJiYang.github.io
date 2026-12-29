@@ -82,6 +82,15 @@ Deno.test("footnotes become margin notes", () => {
   if (ctx.summary !== "闭包 后文，缺失[^2]") throw new Error(ctx.summary);
 });
 
+Deno.test("links and labels are not used as the summary", () => {
+  const ctx = { summary: "" };
+  render(
+    parse("参考：\n\n- https://example.com/a\n\n讨论方向:\n\n真正的第一段。"),
+    ctx,
+  );
+  if (ctx.summary !== "真正的第一段。") throw new Error(ctx.summary);
+});
+
 Deno.test("video files render as video", () => {
   const html = render(parse("![](../assets/a b.mp4)\n\n![loop](b.webm)"), {})
     .value;

@@ -62,14 +62,18 @@ const prerender = JSON.stringify({
   prerender: [{ where: { href_matches: "/*.html" }, eagerness: "moderate" }],
 });
 
-function Base({ children, src, title, path, description, extra_css }: {
-  children?: VNode[];
-  src: string;
-  title: string;
-  description: string;
-  path: string;
-  extra_css?: string;
-}) {
+function Base(
+  { children, src, title, path, description, extra_css, published, image }: {
+    children?: VNode[];
+    src: string;
+    title: string;
+    description: string;
+    path: string;
+    extra_css?: string;
+    published?: Date;
+    image?: string;
+  },
+) {
   return (
     <html lang="zh-CN">
       <head>
@@ -77,6 +81,22 @@ function Base({ children, src, title, path, description, extra_css }: {
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <title>{title}</title>
         <meta name="description" content={description} />
+        <meta property="og:site_name" content={site_name} />
+        <meta property="og:type" content={published ? "article" : "website"} />
+        <meta property="og:title" content={title} />
+        <meta property="og:description" content={description} />
+        <meta property="og:url" content={`${site_url}${path}`} />
+        {image && <meta property="og:image" content={`${site_url}${image}`} />}
+        {published && (
+          <meta
+            property="article:published_time"
+            content={yyyy_mm_dd(published)}
+          />
+        )}
+        <meta
+          name="twitter:card"
+          content={image ? "summary_large_image" : "summary"}
+        />
         <link rel="icon" href="/favicon.png" type="image/png" />
         <link rel="canonical" href={`${site_url}${path}`} />
         <link
@@ -145,7 +165,7 @@ function FooterIcon({ name }: { name: string }) {
 export function Page(name: string, content: HtmlString) {
   return (
     <Base
-      path={`/${name}`}
+      path={`/${name}.html`}
       title={site_name}
       description={blurb}
       src={`/content/${name}.dj`}
@@ -214,6 +234,9 @@ export function Post({ post }: { post: PostData }) {
       src={post.src}
       title={post.title}
       description={post.summary}
+      published={post.date}
+      image={post.content.value.match(/<img[^>]*\ssrc="(\/assets\/[^"]+)"/)
+        ?.[1]}
       path={post.path}
     >
       <article>
@@ -243,7 +266,7 @@ export function BlogRoll({ posts }: { posts: FeedEntryData[] }) {
 
   return (
     <Base
-      path=""
+      path="/blogroll.html"
       title={site_name}
       description={blurb}
       src="/src/templates.tsx"
@@ -294,6 +317,26 @@ export function Redirect({ path }: { path: string }) {
       <h1>Redirecting…</h1>
       <a href={path}>Click here if you are not redirected.</a>
     </html>
+  );
+}
+
+export function sitemap_xml(posts: PostData[]): string {
+  const paths = [
+    "/",
+    "/about.html",
+    "/links.html",
+    "/blogroll.html",
+    ...posts.map((post) => post.path),
+  ];
+  return html_ugly(
+    <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+      {paths.map((path) => (
+        <url>
+          <loc>{site_url + path}</loc>
+        </url>
+      ))}
+    </urlset>,
+    `<?xml version="1.0" encoding="utf-8"?>`,
   );
 }
 
