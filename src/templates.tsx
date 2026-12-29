@@ -26,10 +26,6 @@ export function html_ugly(node: VNode, doctype = "<!DOCTYPE html>"): string {
 function Fonts() {
   const style = `
   @font-face {
-    font-family: 'Open Sans'; src: url('/css/OpenSans-300-Normal.woff2') format('woff2');
-    font-weight: 300; font-style: normal;
-  }
-  @font-face {
     font-family: 'JetBrains Mono'; src: url('/css/JetBrainsMono-400-Normal.woff2') format('woff2');
     font-weight: 400; font-style: normal;
   }
@@ -85,6 +81,7 @@ function Base({ children, src, title, path, description, extra_css }: {
           href={`${site_url}/feed.xml`}
         />
         <Fonts />
+        <link rel="stylesheet" href="/css/fonts.css" />
         <link rel="stylesheet" href="/css/main.css" />
         {extra_css && <link rel="stylesheet" href={`/css/${extra_css}`} />}
       </head>

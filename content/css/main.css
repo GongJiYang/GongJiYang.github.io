@@ -1,12 +1,17 @@
 * { box-sizing: border-box; margin: 0; padding: 0; margin-block-start: 0; margin-block-end: 0; }
 
 html {
-    font-family: "EB Garamond", serif;
+    --font-hand: Excalifont, Xiaolai, "LXGW WenKai", sans-serif;
+    --font-text: "EB Garamond", "LXGW WenKai", serif;
+    font-family: var(--font-text);
     font-size-adjust: ex-height 0.53;
     -webkit-text-size-adjust: 100%;
     --line-height: 1.7rem;
     line-height: var(--line-height);
 }
+
+/* Excalifont has a large x-height: the adjustment above would dwarf the Chinese. */
+h1, h2, h3, nav, .meta, .subtitle, aside.block > .title { font-size-adjust: none; }
 
 body {
     max-width: 80ch;
@@ -17,7 +22,7 @@ body {
 
 header { /* Site Header */
     margin-bottom: 2rem;
-    & nav { display: flex; column-gap: 2ch; align-items: baseline; flex-wrap: wrap; }
+    & nav { font-family: var(--font-hand); display: flex; column-gap: 2ch; align-items: baseline; flex-wrap: wrap; }
     & a { font-style: normal; color: rgba(0, 0, 0, .8); text-decoration: none; }
     & a:hover { color: rgba(0, 0, 0, .8); text-decoration: underline; }
     & .title { font-size: 1.2em; flex-grow: 2; }
@@ -50,12 +55,12 @@ p, table, ol, ul, figure, aside, dl, hr { margin-bottom: var(--line-height); }
 sup, sub { line-height: 0; }
 
 h1, h2, h3 {
-    font-family: "Open Sans", sans-serif;
-    font-weight: 300;
+    font-family: var(--font-hand);
+    font-weight: 400;
     color: #ba3925;
     text-rendering: optimizeLegibility;
     text-wrap: balance;
-    line-height: 1em;
+    line-height: 1.25;
 }
 h1, h2 { font-size: 2rem; }
 h3 { font-size: 1.5rem;}
@@ -100,7 +105,7 @@ aside.block {
     background: #f3f3f2;
     &> :last-child { margin-bottom: 0; }
     &> .title {
-        font-family: "Open Sans", sans-serif; font-size: 1.5rem; color: #7a2518;
+        font-family: var(--font-hand); font-size: 1.5rem; color: #7a2518;
         text-align: center;
         margin-top: 0; margin-bottom: 0.5rem;
     }
@@ -183,9 +188,10 @@ kbd > kbd {
 
 dfn, .small-caps { font-style: normal; font-variant: small-caps; }
 
-.meta { display: block; color: #828282; font-family: "Open Sans", sans-serif; font-size: 1.5rem;}
+.meta { display: block; color: #828282; font-family: var(--font-hand); font-size: 1.1rem; line-height: 1.5; }
 
 .subtitle {
+    font-family: var(--font-hand);
     margin: 0.25rem 0;
     color: rgba(0, 0, 0, .65); font-size: 1.15rem; line-height: 1.4;
     text-align: left;
