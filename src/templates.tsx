@@ -57,6 +57,11 @@ function Fonts() {
   );
 }
 
+// Browsers that support this load a page as soon as its link is hovered.
+const prerender = JSON.stringify({
+  prerender: [{ where: { href_matches: "/*.html" }, eagerness: "moderate" }],
+});
+
 function Base({ children, src, title, path, description, extra_css }: {
   children?: VNode[];
   src: string;
@@ -83,6 +88,10 @@ function Base({ children, src, title, path, description, extra_css }: {
         <Fonts />
         <link rel="stylesheet" href="/css/fonts.css" />
         <link rel="stylesheet" href="/css/main.css" />
+        <script src="/js/transition.js" />
+        <script type="speculationrules">
+          <Raw unsafe={prerender} />
+        </script>
         {extra_css && <link rel="stylesheet" href={`/css/${extra_css}`} />}
       </head>
       <body>
@@ -210,6 +219,8 @@ export function Post({ post }: { post: PostData }) {
       <article>
         <Raw unsafe={post.content.value} />
       </article>
+      {post.content.value.includes('class="note"') &&
+        <script type="module" src="/js/notes.js" />}
     </Base>
   );
 }

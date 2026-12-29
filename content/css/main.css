@@ -76,6 +76,11 @@ section:target > :is(h1, h2, h3)::before { position: absolute; left: -1.2ch; con
 img, video { display: inline-block; vertical-align: middle; max-width: 100%; height: auto; }
 figure > img, figure > video { display: block; margin-right: auto; }
 
+article :is(img, video) { border-radius: 24px; }
+@supports (corner-shape: squircle) {
+    article :is(img, video) { border-radius: 40px; corner-shape: squircle; }
+}
+
 p { hyphens: auto; text-align: justify; }
 figure.blockquote { padding-left: 1em; border-left: 3px solid #ba3925; }
 figure.blockquote > figcaption { text-align: right; }
@@ -198,6 +203,57 @@ dfn, .small-caps { font-style: normal; font-variant: small-caps; }
 }
 
 .menu { font-weight: bold; }
+
+/* Margin notes, see js/notes.js */
+
+article { position: relative; }
+.note-body { font-family: var(--font-hand); font-size-adjust: none; font-size: .85em; color: #2156a5; }
+.note-body a { color: inherit; }
+.note button { display: none; }
+.note-arrows {
+    position: absolute; top: 0; left: 0; width: 1px; height: 1px;
+    overflow: visible; pointer-events: none;
+    fill: none; stroke: #2156a5; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round;
+    & .words { stroke: #ba3925; stroke-width: 2.6; }
+}
+@media (scripting: enabled) {
+    .note-paren { display: none; }
+    .note button {
+        display: inline-block; width: 1.15em; height: 1.15em; margin: 0 .2em; padding: 0;
+        border: 1.5px solid #2156a5; border-radius: 50% 45% 55% 48%; background: none;
+        color: #2156a5; font: 1rem/1 var(--font-hand); vertical-align: middle; cursor: pointer;
+    }
+    .note button::before { content: "+"; }
+    .note.open button::before { content: "–"; }
+    .note-body { display: none; }
+    .note.open .note-body {
+        display: block; margin: .3rem 0 .5rem; padding-left: 1ch;
+        border-left: 2px solid #2156a5; line-height: 1.5; text-align: left;
+    }
+    .note.aside button {
+        width: 0; height: 1em; margin: 0; border: 0; visibility: hidden; overflow: hidden;
+    }
+    .note.aside .note-body {
+        display: block; position: absolute; width: max-content; margin: 0; padding: 0; border: 0;
+        font-size: 1rem; font-weight: 400; font-style: normal; line-height: 1.5;
+        white-space: normal; text-align: left; hyphens: none; overflow-wrap: break-word;
+    }
+}
+
+/* Page transitions, see js/transition.js */
+
+article > header h1 { view-transition-name: post-title; width: fit-content; }
+.post-list h2 > a { width: fit-content; }
+body > header { view-transition-name: site-header; }
+@media (prefers-reduced-motion: no-preference) {
+    @view-transition { navigation: auto; }
+    ::view-transition-group(*) { animation-duration: .5s; animation-timing-function: cubic-bezier(.22, 1, .36, 1); }
+    ::view-transition-old(root) { animation: page-out .15s ease-out both; }
+    ::view-transition-new(root) { animation: page-in .45s cubic-bezier(.22, 1, .36, 1) .08s both; }
+    ::view-transition-old(post-title), ::view-transition-new(post-title) { height: 100%; width: auto; }
+}
+@keyframes page-out { to { opacity: 0; } }
+@keyframes page-in { from { opacity: 0; transform: translateY(14px); } }
 
 /* Special Cases */
 

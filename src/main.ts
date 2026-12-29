@@ -191,6 +191,7 @@ async function build(params: {
     "favicon.png",
     "css/*",
     "assets/*",
+    "js/*",
   ];
   for (const path of paths) {
     await update_path(path);

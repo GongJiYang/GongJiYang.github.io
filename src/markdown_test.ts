@@ -62,6 +62,33 @@ Deno.test("subtitle is escaped and shown between title and date", () => {
   }
 });
 
+Deno.test("footnotes become margin notes", () => {
+  const ctx = { title: "", summary: "" };
+  const html = render(
+    parse(
+      "# T\n\n**闭包**^[带 `[x]` 和 [链接](https://a.b) https://c.d/e] 后文[^1]，缺失[^2]\n\n" +
+        "[^1]: 第一行\n  第二行\n\n    缩进段\n    - 列表\n\n正文`a^[b]`",
+    ),
+    ctx,
+  ).value;
+  check(html, '<strong>闭包</strong><span class="note">');
+  check(html, '<code>[x]</code> 和 <a href="https://a.b">链接</a>');
+  check(html, '<a href="https://c.d/e">');
+  check(html, "第一行<br>\n第二行<br>\n");
+  check(html, "<br>\n<br>\n缩进段<br>\n• 列表");
+  check(html, "缺失[^2]");
+  check(html, "[^1]", false);
+  check(html, "<p>正文<code>a^[b]</code></p>");
+  if (ctx.summary !== "闭包 后文，缺失[^2]") throw new Error(ctx.summary);
+});
+
+Deno.test("video files render as video", () => {
+  const html = render(parse("![](../assets/a b.mp4)\n\n![loop](b.webm)"), {})
+    .value;
+  check(html, '<figure><video src="/assets/a%20b.mp4" controls');
+  check(html, '<video src="b.webm" autoplay muted loop playsinline>');
+});
+
 Deno.test("nested sections close before the next peer heading", () => {
   const html = render(
     parse("## Hello, World!\n\ntext\n\n### Sub 2.1\n\nx\n\n## 提问 (AI)\n\ny"),

@@ -68,6 +68,91 @@ md.core.ruler.after(
   },
 );
 
+// Margin notes use Obsidian's footnote syntax: `words^[note]`, or `words[^id]`
+// with `[^id]: note` on its own line. `content/js/notes.js` lays them out.
+type NoteEnv = { notes?: Map<string, string>; in_note?: boolean };
+
+md.block.ruler.before(
+  "reference",
+  "note_definition",
+  (
+    // deno-lint-ignore no-explicit-any
+    state: any,
+    start: number,
+    end: number,
+    silent: boolean,
+  ) => {
+    const line = (n: number): string =>
+      state.src.slice(state.bMarks[n] + state.tShift[n], state.eMarks[n]);
+    if (state.sCount[start] - state.blkIndent >= 4) return false;
+    const match = line(start).match(/^\[\^([^\]\s]+)\]:\s*(.*)$/);
+    if (!match) return false;
+    if (silent) return true;
+    const text = [match[2]];
+    let next = start + 1;
+    for (; next < end; next++) {
+      if (/^\[\^[^\]\s]+\]:/.test(line(next))) break;
+      if (state.isEmpty(next)) {
+        // Indented paragraphs after a blank line still belong to the note.
+        const after = state.skipEmptyLines(next);
+        if (after >= end || state.sCount[after] - state.blkIndent < 2) break;
+        next = after;
+        text.push("");
+      }
+      text.push(line(next));
+    }
+    const env = state.env as NoteEnv;
+    env.notes ??= new Map();
+    if (!env.notes.has(match[1])) {
+      env.notes.set(match[1], text.join("\n").trim());
+    }
+    state.line = next;
+    return true;
+  },
+  { alt: ["paragraph", "reference"] },
+);
+
+md.inline.ruler.before(
+  "link",
+  "margin_note",
+  // deno-lint-ignore no-explicit-any
+  (state: any, silent: boolean) => {
+    const env = state.env as NoteEnv;
+    if (env.in_note) return false;
+    const rest = state.src.slice(state.pos, state.posMax);
+    let text: string | undefined;
+    let end = -1;
+    if (rest.startsWith("^[")) {
+      const close = md.helpers.parseLinkLabel(state, state.pos + 1);
+      if (close < 0) return false;
+      text = state.src.slice(state.pos + 2, close);
+      end = close + 1;
+    } else {
+      const match = rest.match(/^\[\^([^\]\s]+)\]/);
+      if (!match) return false;
+      text = env.notes?.get(match[1]);
+      end = state.pos + match[0].length;
+    }
+    if (!text?.trim()) return false;
+    if (!silent) {
+      const token = state.push("margin_note", "", 0);
+      env.in_note = true;
+      // Notes live inside a paragraph, so lists become lines with bullets.
+      const lines = text.trim().replace(/^[ \t]*[-*+][ \t]+/gm, "• ");
+      token.content = md.renderInline(lines, env);
+      env.in_note = false;
+    }
+    state.pos = end;
+    return true;
+  },
+);
+
+md.renderer.rules.margin_note = (tokens: Token[], idx: number) =>
+  `<span class="note"><button type="button" aria-expanded="false" aria-label="边注"></button>` +
+  `<small class="note-body"><span class="note-paren">（</span>${
+    tokens[idx].content
+  }<span class="note-paren">）</span></small></span>`;
+
 const defaultImage = md.renderer.rules.image;
 md.renderer.rules.image = (
   tokens: Token[],
@@ -82,7 +167,15 @@ md.renderer.rules.image = (
   try {
     src = decodeURI(src);
   } catch { /* Keep malformed URI text unchanged. */ }
-  image.attrSet("src", src.replaceAll(" ", "%20"));
+  src = src.replaceAll(" ", "%20");
+  if (/\.(?:mp4|webm|mov)$/i.test(src)) {
+    // `![loop](a.mp4)` plays silently, like a GIF.
+    const mode = image.content.trim() === "loop"
+      ? "autoplay muted loop"
+      : 'controls preload="metadata"';
+    return `<video src="${escapeAttr(src)}" ${mode} playsinline></video>`;
+  }
+  image.attrSet("src", src);
   return defaultImage!(tokens, idx, options, env, self);
 };
 
