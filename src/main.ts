@@ -5,6 +5,8 @@ import * as blogroll from "./blogroll.ts";
 import { prepare_images } from "./images.ts";
 import {
   BlogRoll,
+  diary_years,
+  DiaryYear,
   feed_xml,
   html_ugly,
   HtmlString,
@@ -164,6 +166,13 @@ async function build(params: {
   );
   await update_file("out/www/feed.xml", feed_xml(posts));
   await update_file("out/www/sitemap.xml", sitemap_xml(posts));
+  const years = diary_years(posts);
+  for (const year of years.keys()) {
+    await update_file(
+      `out/www/diary/${year}.html`,
+      html_ugly(DiaryYear({ year, years })),
+    );
+  }
   for (const post of posts) {
     await update_file(
       `out/www${post.path}`,

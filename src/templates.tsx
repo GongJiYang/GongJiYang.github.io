@@ -176,8 +176,49 @@ export function Page(name: string, content: HtmlString) {
   );
 }
 
-export function PostList({ posts }: { posts: PostData[] }) {
-  const list_items = posts.map((post) => (
+const diary_tag = "日记";
+
+/** Diary entries only show up in the archive page of their year. */
+export function is_diary(post: PostData): boolean {
+  return post.tags.includes(diary_tag);
+}
+
+export function diary_years(posts: PostData[]): Map<number, PostData[]> {
+  return Map.groupBy(posts.filter(is_diary), (post) => post.year);
+}
+
+function diary_path(year: number): string {
+  return `/diary/${year}.html`;
+}
+
+export function DiaryYear(
+  { year, years }: { year: number; years: Map<number, PostData[]> },
+) {
+  const title = `${year} ${diary_tag}`;
+  return (
+    <Base
+      path={diary_path(year)}
+      title={title}
+      description={title}
+      src="/src/templates.tsx"
+    >
+      <h1>{title}</h1>
+      <ul class="post-list">
+        {(years.get(year) ?? []).map((post) => <PostListItem post={post} />)}
+      </ul>
+      {years.size > 1 && (
+        <p class="diary-years">
+          {[...years.keys()].filter((it) => it !== year).map((it) => (
+            <a href={diary_path(it)}>{it}</a>
+          ))}
+        </p>
+      )}
+    </Base>
+  );
+}
+
+function PostListItem({ post }: { post: PostData }) {
+  return (
     <li>
       <Time className="meta" date={post.date} />
       <h2>
@@ -185,7 +226,13 @@ export function PostList({ posts }: { posts: PostData[] }) {
       </h2>
       {post.subtitle && <p class="subtitle">{post.subtitle}</p>}
     </li>
-  ));
+  );
+}
+
+export function PostList({ posts: all_posts }: { posts: PostData[] }) {
+  const posts = all_posts.filter((post) => !is_diary(post));
+  const years = diary_years(all_posts);
+  const list_items = posts.map((post) => <PostListItem post={post} />);
 
   const posts_by_tag = new Map<string, PostData[]>();
   for (const post of posts) {
@@ -209,6 +256,20 @@ export function PostList({ posts }: { posts: PostData[] }) {
         </ul>
       </section>
     ));
+  if (years.size) {
+    tag_groups.push(
+      <section class="tag-group" id={`tag-${encodeURIComponent(diary_tag)}`}>
+        <h2>#{diary_tag}</h2>
+        <ul>
+          {[...years].map(([year, entries]) => (
+            <li>
+              <a href={diary_path(year)}>{year}</a> ({entries.length})
+            </li>
+          ))}
+        </ul>
+      </section>,
+    );
+  }
 
   return (
     <Base
@@ -244,6 +305,11 @@ export function Post({ post }: { post: PostData }) {
       </article>
       {post.content.value.includes('class="note"') &&
         <script type="module" src="/js/notes.js" />}
+      {is_diary(post) && (
+        <p class="diary-years">
+          <a href={diary_path(post.year)}>{post.year} {diary_tag}</a>
+        </p>
+      )}
     </Base>
   );
 }
@@ -326,6 +392,7 @@ export function sitemap_xml(posts: PostData[]): string {
     "/about.html",
     "/links.html",
     "/blogroll.html",
+    ...[...diary_years(posts).keys()].map(diary_path),
     ...posts.map((post) => post.path),
   ];
   return html_ugly(
@@ -348,7 +415,9 @@ export function feed_xml(posts: PostData[]): string {
 }
 
 function Feed({ posts }: { posts: PostData[] }) {
-  const entries = posts.slice(0, 10).map((post) => FeedEntry({ post }));
+  const entries = posts.filter((post) => !is_diary(post)).slice(0, 10).map((
+    post,
+  ) => FeedEntry({ post }));
 
   return (
     <feed xmlns="http://www.w3.org/2005/Atom">

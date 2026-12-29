@@ -263,6 +263,8 @@ body > header { view-transition-name: site-header; }
 .post-list a       { color: #ba3925; text-decoration: none; display: block; }
 .post-list a:hover { color: #ba3925; text-decoration: underline; }
 
+.diary-years { margin-top: 2rem; display: flex; flex-wrap: wrap; gap: 2ch; font-family: var(--font-hand); font-size-adjust: none; }
+
 .tag-index { margin-top: 3rem; padding-top: 1rem; border-top: 1px solid #dddddf; }
 .tag-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: 1.5rem 2rem; }
 .tag-group { margin-top: 0; }

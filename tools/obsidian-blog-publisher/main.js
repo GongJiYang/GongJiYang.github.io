@@ -29,7 +29,10 @@ const TAGS = {
   器: "工具介绍",
   学: "学习路线和资料",
   思: "随想和读后感",
+  日记: "不进主页，只按年份归档",
 };
+// Diary entries stay out of the home page; the site archives them by year.
+const DIARY = "日记";
 const POST_NAME = /^\d{4}-\d{2}-\d{2}-.+\.md$/;
 
 function run(program, args, options = {}) {
@@ -405,6 +408,8 @@ class PublishModal extends Modal {
 module.exports = class BlogPublisher extends Plugin {
   onload() {
     const create = () => new NewPostModal(this).open();
+    const diary = () => this.openDiary();
+    this.addCommand({ id: "diary", name: "写今天的日记", callback: diary });
     const publish = () => this.confirmPublish();
     this.addCommand({ id: "new", name: "新建文章", callback: create });
     this.addCommand({ id: "publish", name: "发布当前文章", callback: publish });
@@ -425,11 +430,13 @@ module.exports = class BlogPublisher extends Plugin {
     });
     this.addRibbonIcon("tags", "按标签查看文章", show);
     this.addRibbonIcon("file-plus", "新建文章", create);
+    this.addRibbonIcon("calendar-plus", "写今天的日记", diary);
     this.addRibbonIcon("upload", "发布当前文章", publish);
     for (
       const [text, action] of [
         ["☰ 文章", show],
         ["＋ 新文章", create],
+        ["＋ 日记", diary],
         ["↑ 发布", publish],
       ]
     ) {
@@ -498,6 +505,32 @@ module.exports = class BlogPublisher extends Plugin {
       await leaf.setViewState({ type: VIEW, active: true });
     }
     workspace.revealLeaf(leaf);
+  }
+
+  /** Opens today's entry, creating it first if there is none. */
+  async openDiary() {
+    if (this.openingDiary) return;
+    this.openingDiary = true;
+    try {
+      const now = new Date();
+      const pad = (value) => String(value).padStart(2, "0");
+      const date = [
+        now.getFullYear(),
+        pad(now.getMonth() + 1),
+        pad(now.getDate()),
+      ];
+      const title = date.join("");
+      const name = `${date.join("-")}-${title}.md`;
+      const file = [DRAFTS, POSTS]
+        .map((it) => this.app.vault.getAbstractFileByPath(`${it}/${name}`))
+        .find((it) => it instanceof TFile);
+      if (file) await this.app.workspace.getLeaf(false).openFile(file);
+      else await this.createPost(title, "", DIARY);
+    } catch (error) {
+      new Notice(`创建失败：${error.message}`, 10000);
+    } finally {
+      this.openingDiary = false;
+    }
   }
 
   async createPost(title, subtitle, tags) {
