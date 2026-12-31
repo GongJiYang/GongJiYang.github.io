@@ -1,7 +1,13 @@
 // @ts-expect-error markdown-it's CommonJS declaration describes its ESM default export incorrectly.
 import MarkdownIt from "markdown-it";
 import { highlight } from "./highlight.ts";
-import { HtmlString, subtitle_html, time_html } from "./templates.tsx";
+import type { Discussant } from "./main.ts";
+import {
+  discussants_html,
+  HtmlString,
+  subtitle_html,
+  time_html,
+} from "./templates.tsx";
 
 type Token = ReturnType<InstanceType<typeof MarkdownIt>["parse"]>[number];
 type RenderCtx = {
@@ -9,6 +15,7 @@ type RenderCtx = {
   subtitle?: string;
   summary?: string;
   title?: string;
+  ai?: Discussant[];
 };
 type TokenList = Token[] & { env?: Record<string, unknown> };
 
@@ -70,7 +77,12 @@ md.core.ruler.after(
 
 // Margin notes use Obsidian's footnote syntax: `words^[note]`, or `words[^id]`
 // with `[^id]: note` on its own line. `content/js/notes.js` lays them out.
-type NoteEnv = { notes?: Map<string, string>; in_note?: boolean };
+// An id like `ai2-1` is a note by the second AI in the front matter.
+type NoteEnv = {
+  notes?: Map<string, string>;
+  in_note?: boolean;
+  ai?: Discussant[];
+};
 
 md.block.ruler.before(
   "reference",
@@ -122,6 +134,7 @@ md.inline.ruler.before(
     const rest = state.src.slice(state.pos, state.posMax);
     let text: string | undefined;
     let end = -1;
+    let id = "";
     if (rest.startsWith("^[")) {
       const close = md.helpers.parseLinkLabel(state, state.pos + 1);
       if (close < 0) return false;
@@ -130,12 +143,14 @@ md.inline.ruler.before(
     } else {
       const match = rest.match(/^\[\^([^\]\s]+)\]/);
       if (!match) return false;
-      text = env.notes?.get(match[1]);
+      id = match[1];
+      text = env.notes?.get(id);
       end = state.pos + match[0].length;
     }
     if (!text?.trim()) return false;
     if (!silent) {
       const token = state.push("margin_note", "", 0);
+      token.info = id;
       env.in_note = true;
       // Notes live inside a paragraph, so lists become lines with bullets.
       const lines = text.trim().replace(/^[ \t]*[-*+][ \t]+/gm, "• ");
@@ -147,11 +162,25 @@ md.inline.ruler.before(
   },
 );
 
-md.renderer.rules.margin_note = (tokens: Token[], idx: number) =>
-  `<span class="note"><button type="button" aria-expanded="false" aria-label="边注"></button>` +
-  `<small class="note-body"><span class="note-paren">（</span>${
-    tokens[idx].content
-  }<span class="note-paren">）</span></small></span>`;
+md.renderer.rules.margin_note = (
+  tokens: Token[],
+  idx: number,
+  _options: typeof md.options,
+  env: NoteEnv,
+) => {
+  const { content, info } = tokens[idx];
+  const ai = env.ai?.[Number(info.match(/^ai(\d+)-\d+$/)?.[1]) - 1];
+  const by = ai && escapeAttr([ai.role, ai.model].filter(Boolean).join(" · "));
+  return `<span class="note"${ai ? ` style="--note: ${ai.color}"` : ""}>` +
+    `<button type="button" aria-expanded="false" aria-label="${
+      by ? `${by} 的边注` : "边注"
+    }"></button>` +
+    `<small class="note-body"><span class="note-paren">（</span>${
+      by
+        ? `<span class="note-text">${content}</span> <cite>—— ${by}</cite>`
+        : content
+    }<span class="note-paren">）</span></small></span>`;
+};
 
 const defaultImage = md.renderer.rules.image;
 md.renderer.rules.image = (
@@ -249,6 +278,7 @@ function slug(text: string): string {
 
 export function render(tokens: Token[], ctx: RenderCtx): HtmlString {
   const env = (tokens as TokenList).env ?? {};
+  env.ai = ctx.ai;
   let out = "";
   const sections: number[] = [];
   const ids = new Set<string>();
@@ -269,7 +299,9 @@ export function render(tokens: Token[], ctx: RenderCtx): HtmlString {
         out += ctx.date
           ? `<header>\n  <h1>${rendered}</h1>\n  ${
             subtitle_html(ctx.subtitle)
-          }${time_html(ctx.date, "meta")}\n</header>\n`
+          }${time_html(ctx.date, "meta")}${
+            discussants_html(ctx.ai)
+          }\n</header>\n`
           : `<h1>${rendered}</h1>\n`;
       } else {
         while (sections.length && sections[sections.length - 1] >= level) {

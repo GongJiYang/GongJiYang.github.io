@@ -1,5 +1,5 @@
 import { parse, render } from "./markdown.ts";
-import { render_post } from "./main.ts";
+import { post_source, render_post } from "./main.ts";
 
 function check(html: string, substring: string, present = true) {
   if (html.includes(substring) !== present) {
@@ -80,6 +80,27 @@ Deno.test("footnotes become margin notes", () => {
   check(html, "[^1]", false);
   check(html, "<p>正文<code>a^[b]</code></p>");
   if (ctx.summary !== "闭包 后文，缺失[^2]") throw new Error(ctx.summary);
+});
+
+Deno.test("AI notes are signed and coloured", () => {
+  const { body, ai } = post_source(
+    "---\ntags:\n  - 思\nai:\n  - 批判者 | Claude <5> | b45309\n" +
+      "  - '延伸者 | GPT | red;x'\nsubtitle: s\n---\n" +
+      "# T\n\n一^[我的]二[^ai1-1]三[^ai2-1]四[^ai3-1]\n\n" +
+      "[^ai1-1]: 甲\n\n[^ai2-1]: 乙\n\n[^ai3-1]: 丙\n",
+  );
+  const date = new Date(Date.UTC(2026, 11, 14));
+  const html = render_post("post.md", body, { date, ai }).value;
+  check(html, '<span style="--note: #b45309">批判者 · Claude &lt;5&gt;</span>');
+  check(html, '<span class="note" style="--note: #b45309">');
+  check(html, "甲</span> <cite>—— 批判者 · Claude &lt;5&gt;</cite>");
+  // Bad colours fall back to the default one.
+  check(html, "red;x", false);
+  check(html, "乙</span> <cite>—— 延伸者 · GPT</cite>");
+  // My own notes, and those without a known author, are not signed.
+  check(html, '我的<span class="note-paren">');
+  check(html, '丙<span class="note-paren">');
+  check(render_post("post.md", "# T", { date }).value, "discussants", false);
 });
 
 Deno.test("links and labels are not used as the summary", () => {

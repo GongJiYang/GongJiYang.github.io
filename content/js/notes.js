@@ -15,6 +15,7 @@ const notes = [...article.querySelectorAll(".note")].map((el, index) => ({
   index,
   button: el.querySelector("button"),
   body: el.querySelector(".note-body"),
+  text: el.querySelector(".note-text"), // Only in notes by an AI.
 }));
 const svg = document.createElementNS(SVG, "svg");
 svg.setAttribute("class", "note-arrows");
@@ -26,6 +27,32 @@ for (const { el, button } of notes) {
     const open = el.classList.toggle("open");
     button.setAttribute("aria-expanded", String(open));
   });
+}
+
+// Long notes by an AI show a few lines in the margin. The full text opens on
+// top of the notes below it, so that nothing else has to move.
+function unfold(note, open) {
+  note.el.classList.toggle("unfolded", open);
+  note.more.textContent = open ? "收起" : "展开";
+  note.more.setAttribute("aria-expanded", String(open));
+}
+const foldable = notes.filter((note) => note.text);
+for (const note of foldable) {
+  note.more = document.createElement("button");
+  note.more.type = "button";
+  note.more.className = "note-more";
+  note.text.after(note.more);
+  note.more.addEventListener("click", () => {
+    const open = !note.el.classList.contains("unfolded");
+    for (const other of foldable) unfold(other, other === note && open);
+  });
+}
+
+/** Offers to unfold the note if its text does not fit. */
+function fold(note) {
+  if (!note.text) return;
+  note.more.hidden = false;
+  note.more.hidden = note.text.scrollHeight <= note.text.clientHeight + 2;
 }
 
 /** Deterministic wobble in [-1, 1], so arrows do not change on resize. */
@@ -42,8 +69,10 @@ function phrase(el) {
     : null;
 }
 
-function draw(points, extra = "") {
+function draw(note, points, extra = "") {
   const path = document.createElementNS(SVG, "path");
+  // Notes by an AI bring their own colour.
+  path.style.stroke = note.el.style.getPropertyValue("--note");
   path.setAttribute("d", points);
   if (extra) path.setAttribute("class", extra);
   svg.append(path);
@@ -69,6 +98,7 @@ function arrow(note, from, tip) {
   for (const pass of [0, 1]) {
     const v = (n) => pass * w(n + 10) * 2.2;
     draw(
+      note,
       `M ${from.x + v(1)} ${from.y + v(2)} C ${c1.x + v(3)} ${c1.y + v(4)} ` +
         `${c2.x + v(5)} ${c2.y + v(6)} ${tip.x} ${tip.y}`,
     );
@@ -81,7 +111,7 @@ function arrow(note, from, tip) {
       tip.x + size * 0.5 * Math.cos(a + turn * 0.25),
       tip.y + size * 0.5 * Math.sin(a + turn * 0.25),
     ];
-    draw(`M ${tip.x} ${tip.y} Q ${mid.join(" ")} ${end.join(" ")}`);
+    draw(note, `M ${tip.x} ${tip.y} Q ${mid.join(" ")} ${end.join(" ")}`);
   }
 }
 
@@ -110,6 +140,7 @@ function layout() {
 function place(collapsed) {
   svg.replaceChildren();
   article.style.paddingBottom = "";
+  for (const note of foldable) unfold(note, false);
   for (const { el, body } of notes) {
     el.classList.remove("aside");
     body.removeAttribute("style");
@@ -173,6 +204,7 @@ function place(collapsed) {
     const options = sides.map((side) => {
       const anchor = side === "right" ? last : first;
       note.body.style.maxWidth = `${room[side]}px`;
+      fold(note);
       const height = note.body.offsetHeight;
       const wanted = Math.max(0, anchor.top - base_top - 4);
       const top = free_spot(taken[side], wanted, height);
@@ -197,6 +229,7 @@ function place(collapsed) {
         ? { left: `${left}px` }
         : { right: `${base.width + GAP}px` }),
     });
+    fold(note);
 
     // A red stroke under the words, or under the last bit of text before the
     // note when nothing is emphasized.
@@ -204,7 +237,11 @@ function place(collapsed) {
     const x2 = anchor.right - base.left;
     const x1 = words ? anchor.left - base.left : Math.max(0, x2 - 36);
     const bend = under + 1 + wobble(note.index + 5) * 2;
-    draw(`M ${x1} ${under} Q ${(x1 + x2) / 2} ${bend} ${x2} ${under}`, "words");
+    draw(
+      note,
+      `M ${x1} ${under} Q ${(x1 + x2) / 2} ${bend} ${x2} ${under}`,
+      "words",
+    );
 
     const middle = (anchor.top + anchor.bottom) / 2 - base_top;
     arrow(

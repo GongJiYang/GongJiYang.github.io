@@ -1,9 +1,9 @@
 {
   "id": "blog-publisher",
   "name": "Blog Publisher",
-  "version": "1.1.0",
-  "minAppVersion": "1.5.0",
-  "description": "新建、发布和按标签管理 GongJiYang.github.io 的文章",
+  "version": "1.2.0",
+  "minAppVersion": "1.11.4",
+  "description": "新建、发布、按标签管理和请 AI 讨论 GongJiYang.github.io 的文章",
   "author": "GongJiYang",
   "isDesktopOnly": true
 }

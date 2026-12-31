@@ -83,7 +83,13 @@ async function main() {
 export function render_post(
   path: string,
   body: string,
-  ctx: { date?: Date; subtitle?: string; summary?: string; title?: string },
+  ctx: {
+    date?: Date;
+    subtitle?: string;
+    summary?: string;
+    title?: string;
+    ai?: Discussant[];
+  },
 ): HtmlString {
   if (path.endsWith(".md")) return markdown.render(markdown.parse(body), ctx);
   return djot.render(djot.parse(body), ctx);
@@ -281,6 +287,9 @@ export type Post = {
   tags: string[];
 };
 
+/** An AI taking part in the margin notes; see README.md. */
+export type Discussant = { role: string; model: string; color: string };
+
 /** A one-line YAML string: plain, 'single' or "double" quoted. */
 function yaml_string(value: string): string {
   value = value.trim();
@@ -297,12 +306,18 @@ function yaml_string(value: string): string {
 
 export function post_source(
   source: string,
-): { body: string; tags: string[]; subtitle: string; deleted: boolean } {
+): {
+  body: string;
+  tags: string[];
+  subtitle: string;
+  ai: Discussant[];
+  deleted: boolean;
+} {
   const frontmatter = source.match(
     /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/,
   );
   if (!frontmatter) {
-    return { body: source, tags: [], subtitle: "", deleted: false };
+    return { body: source, tags: [], subtitle: "", ai: [], deleted: false };
   }
 
   const tags: string[] = [];
@@ -322,6 +337,20 @@ export function post_source(
   const deleted = lines.some((line) => /^delete:\s*true\s*$/i.test(line));
   const subtitle_line = lines.find((line) => /^subtitle:(?:\s|$)/.test(line));
   const subtitle = yaml_string(subtitle_line?.slice("subtitle:".length) ?? "");
+  const ai: Discussant[] = [];
+  const ai_line = lines.findIndex((line) => /^ai:\s*$/.test(line));
+  for (let i = ai_line + 1; ai_line >= 0 && i < lines.length; i++) {
+    const item = lines[i].match(/^\s*-\s+(.+)$/);
+    if (!item) break;
+    const [role, model = "", color = ""] = yaml_string(item[1])
+      .split("|").map((it) => it.trim());
+    // Keep malformed entries: notes refer to them by position.
+    ai.push({
+      role,
+      model,
+      color: /^[0-9a-f]{6}$/i.test(color) ? `#${color}` : "#2156a5",
+    });
+  }
   for (let i = 0; i < lines.length; i++) {
     const tag_line = lines[i].match(/^tags:\s*(.*)$/);
     if (!tag_line) continue;
@@ -342,6 +371,7 @@ export function post_source(
     body: source.slice(frontmatter[0].length),
     tags,
     subtitle,
+    ai,
     deleted,
   };
 }
@@ -378,6 +408,7 @@ async function collect_posts(ctx: Ctx, filter: string): Promise<Post[]> {
       subtitle: source.subtitle,
       summary: undefined,
       title: undefined,
+      ai: source.ai,
     };
     const html = render_post(file_path, source.body, render_ctx);
     html.value = await prepare_images(html.value);

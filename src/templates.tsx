@@ -2,7 +2,7 @@
 /** @jsxFrag Fragment */
 // deno-lint-ignore-file no-explicit-any
 import { escapeHtml, h, Raw, render, VNode } from "./tsx.ts";
-import { Post as PostData } from "./main.ts";
+import type { Discussant, Post as PostData } from "./main.ts";
 import { FeedEntry as FeedEntryData } from "./blogroll.ts";
 
 const site_url = "https://gongjiyang.github.io";
@@ -367,6 +367,21 @@ export function time_html(date: Date, className: string) {
 /** Goes below the title in the article header; empty without a subtitle. */
 export function subtitle_html(subtitle?: string): string {
   return subtitle ? render(<p class="subtitle">{subtitle}</p>) : "";
+}
+
+/** Which AIs wrote margin notes, and in which role; empty without any. */
+export function discussants_html(ai: Discussant[] = []): string {
+  if (!ai.length) return "";
+  return render(
+    <p class="discussants">
+      AI 讨论：
+      {ai.map(({ role, model, color }) => (
+        <span style={`--note: ${color}`}>
+          {[role, model].filter(Boolean).join(" · ")}
+        </span>
+      ))}
+    </p>,
+  );
 }
 
 export function Redirect({ path }: { path: string }) {

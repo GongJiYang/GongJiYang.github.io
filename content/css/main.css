@@ -202,14 +202,21 @@ dfn, .small-caps { font-style: normal; font-variant: small-caps; }
     text-align: left;
 }
 
+.discussants {
+    display: flex; flex-wrap: wrap; column-gap: 1.5ch; margin: 0;
+    font-family: var(--font-hand); font-size-adjust: none; font-size: 1rem; line-height: 1.6; color: #828282;
+    & span { color: var(--note); }
+}
+
 .menu { font-weight: bold; }
 
 /* Margin notes, see js/notes.js */
 
 article { position: relative; }
-.note-body { font-family: var(--font-hand); font-size-adjust: none; font-size: .85em; color: #2156a5; }
+.note-body { font-family: var(--font-hand); font-size-adjust: none; font-size: .85em; color: var(--note, #2156a5); }
 .note-body a { color: inherit; }
-.note button { display: none; }
+.note-body cite { font-style: normal; font-size: .85em; opacity: .8; white-space: nowrap; }
+.note > button, .note-more { display: none; }
 .note-arrows {
     position: absolute; top: 0; left: 0; width: 1px; height: 1px;
     overflow: visible; pointer-events: none;
@@ -218,19 +225,20 @@ article { position: relative; }
 }
 @media (scripting: enabled) {
     .note-paren { display: none; }
-    .note button {
+    .note > button {
         display: inline-block; width: 1.15em; height: 1.15em; margin: 0 .2em; padding: 0;
-        border: 1.5px solid #2156a5; border-radius: 50% 45% 55% 48%; background: none;
-        color: #2156a5; font: 1rem/1 var(--font-hand); vertical-align: middle; cursor: pointer;
+        border: 1.5px solid var(--note, #2156a5); border-radius: 50% 45% 55% 48%; background: none;
+        color: var(--note, #2156a5); font: 1rem/1 var(--font-hand); vertical-align: middle; cursor: pointer;
     }
-    .note button::before { content: "+"; }
-    .note.open button::before { content: "–"; }
+    .note > button::before { content: "+"; }
+    .note.open > button::before { content: "–"; }
     .note-body { display: none; }
+    .note-body cite { display: block; text-align: right; white-space: normal; }
     .note.open .note-body {
         display: block; margin: .3rem 0 .5rem; padding-left: 1ch;
-        border-left: 2px solid #2156a5; line-height: 1.5; text-align: left;
+        border-left: 2px solid var(--note, #2156a5); line-height: 1.5; text-align: left;
     }
-    .note.aside button {
+    .note.aside > button {
         width: 0; height: 1em; margin: 0; border: 0; visibility: hidden; overflow: hidden;
     }
     .note.aside .note-body {
@@ -238,6 +246,14 @@ article { position: relative; }
         font-size: 1rem; font-weight: 400; font-style: normal; line-height: 1.5;
         white-space: normal; text-align: left; hyphens: none; overflow-wrap: break-word;
     }
+    .note.aside:not(.unfolded) .note-text {
+        display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 5; overflow: hidden;
+    }
+    .note.aside .note-more:not([hidden]) {
+        display: block; padding: 0; border: 0; background: none; cursor: pointer;
+        color: inherit; font: inherit; font-size: .85em; text-decoration: underline; text-underline-offset: 3px;
+    }
+    .note.unfolded .note-body { z-index: 1; background: #fff; box-shadow: 0 0 0 6px #fff, 0 0 0 7px var(--note); border-radius: 2px; }
 }
 
 /* Page transitions, see js/transition.js */
