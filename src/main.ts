@@ -37,6 +37,13 @@ async function main() {
     return;
   }
 
+  // Prints the page of one post, which may be a draft; see the Obsidian plugin.
+  if (subcommand === "render") {
+    const post = await load_post(new Ctx(), Deno.args[1]);
+    if (post) console.log(html_ugly(Post({ post })));
+    return;
+  }
+
   if (subcommand === "spell") {
     spell(Deno.args.at(1));
     return;
@@ -376,59 +383,68 @@ export function post_source(
   };
 }
 
+/** Returns nothing for a post marked `delete: true`. */
+async function load_post(
+  ctx: Ctx,
+  file_path: string,
+): Promise<Post | undefined> {
+  const match = file_path.match(
+    /^.*\/(\d\d\d\d)-(\d\d)-(\d\d)-(.+)\.(?:dj|md)$/,
+  );
+  if (!match) {
+    fatal(
+      `post filename must be YYYY-MM-DD-slug.md or YYYY-MM-DD-slug.dj: ${file_path}`,
+    );
+  }
+  const [, y, m, d, slug] = match;
+  const [year, month, day] = [y, m, d].map((it) => parseInt(it, 10));
+  const date = new Date(Date.UTC(year, month - 1, day));
+
+  let t = performance.now();
+  const text = await Deno.readTextFile(file_path);
+  const source = post_source(text);
+  ctx.read_ms += performance.now() - t;
+  if (source.deleted) return;
+
+  t = performance.now();
+  const render_ctx = {
+    date,
+    subtitle: source.subtitle,
+    summary: undefined,
+    title: undefined,
+    ai: source.ai,
+  };
+  const html = render_post(file_path, source.body, render_ctx);
+  html.value = await prepare_images(html.value);
+  ctx.parse_ms += performance.now() - t;
+  ctx.render_ms += performance.now() - t;
+
+  return {
+    year,
+    month,
+    day,
+    slug,
+    date,
+    title: render_ctx.title!,
+    subtitle: source.subtitle,
+    content: html,
+    summary: source.subtitle || render_ctx.summary || render_ctx.title!,
+    tags: source.tags,
+    path: `/${y}/${m}/${d}/${slug}.html`,
+    src: `/${file_path.replace(/^\.\//, "")}`,
+  };
+}
+
 async function collect_posts(ctx: Ctx, filter: string): Promise<Post[]> {
   const start = performance.now();
-  const posts = [];
+  const posts: Post[] = [];
   for await (const file_path of walk("./content/posts/")) {
     if (!file_path.endsWith(".dj") && !file_path.endsWith(".md")) continue;
     if (filter !== "") {
       if (file_path.indexOf(filter) === -1) continue;
     }
-    const match = file_path.match(
-      /^.*\/(\d\d\d\d)-(\d\d)-(\d\d)-(.+)\.(?:dj|md)$/,
-    );
-    if (!match) {
-      fatal(
-        `post filename must be YYYY-MM-DD-slug.md or YYYY-MM-DD-slug.dj: ${file_path}`,
-      );
-    }
-    const [, y, m, d, slug] = match;
-    const [year, month, day] = [y, m, d].map((it) => parseInt(it, 10));
-    const date = new Date(Date.UTC(year, month - 1, day));
-
-    let t = performance.now();
-    const text = await Deno.readTextFile(file_path);
-    const source = post_source(text);
-    ctx.read_ms += performance.now() - t;
-    if (source.deleted) continue;
-
-    t = performance.now();
-    const render_ctx = {
-      date,
-      subtitle: source.subtitle,
-      summary: undefined,
-      title: undefined,
-      ai: source.ai,
-    };
-    const html = render_post(file_path, source.body, render_ctx);
-    html.value = await prepare_images(html.value);
-    ctx.parse_ms += performance.now() - t;
-    ctx.render_ms += performance.now() - t;
-
-    posts.push({
-      year,
-      month,
-      day,
-      slug,
-      date,
-      title: render_ctx.title!,
-      subtitle: source.subtitle,
-      content: html,
-      summary: source.subtitle || render_ctx.summary || render_ctx.title!,
-      tags: source.tags,
-      path: `/${y}/${m}/${d}/${slug}.html`,
-      src: `/${file_path.replace(/^\.\//, "")}`,
-    });
+    const post = await load_post(ctx, file_path);
+    if (post) posts.push(post);
   }
   posts.sort((l, r) => l.path < r.path ? 1 : -1);
   ctx.collect_ms = performance.now() - start;

@@ -10,14 +10,23 @@ new Function("require", "module", code)(() => obsidian, loaded);
 
 type Note = { quote: string; note: string };
 type Speaker = { role: string; model: string; color: string; notes: Note[] };
-const { insertNotes, parseNotes, stripNotes } = loaded.exports as {
-  insertNotes(
-    source: string,
-    speakers: Speaker[],
-  ): { source: string; missed: number };
-  parseNotes(reply: string, count: number): Note[];
-  stripNotes(source: string): string;
-};
+const { insertNotes, noteEdit, parseNotes, postPath, setTitle, stripNotes } =
+  loaded.exports as {
+    noteEdit(line: string, from: number, to: number): {
+      from?: number;
+      to?: number;
+      text?: string;
+      cursor: number;
+    };
+    postPath(name: string): string;
+    setTitle(source: string, title: string): string;
+    insertNotes(
+      source: string,
+      speakers: Speaker[],
+    ): { source: string; missed: number };
+    parseNotes(reply: string, count: number): Note[];
+    stripNotes(source: string): string;
+  };
 
 function equal(actual: unknown, expected: unknown) {
   const [a, b] = [actual, expected].map((it) => JSON.stringify(it, null, 1));
@@ -135,4 +144,42 @@ Deno.test("replies may be wrapped in other text", () => {
     ],
   );
   equal(parseNotes("[]", 2), []);
+});
+
+/** `<` and `>` mark the selection, `|` the cursor. */
+function add_note(marked: string): string {
+  const from = marked.indexOf("<");
+  const to = marked.indexOf(">") - 1;
+  const line = marked.replace(/[<>]/g, "");
+  const edit = noteEdit(line, from, to);
+  const result = edit.text === undefined
+    ? line
+    : line.slice(0, edit.from) + edit.text + line.slice(edit.to);
+  return `${result.slice(0, edit.cursor)}|${result.slice(edit.cursor)}`;
+}
+
+Deno.test("the margin note shortcut puts the cursor into the note", () => {
+  for (
+    const [before, after] of [
+      ["甲<>乙", "甲^[|]乙"],
+      ["甲<重点 >乙", "甲**重点**^[|] 乙"],
+      ["甲**<重点>**乙", "甲**重点**^[|]乙"],
+      ["甲<**重点**>乙", "甲**重点**^[|]乙"],
+      ["见<[a](/b)>", "见[a](/b)^[|]"],
+      ["甲^[已经写<>]乙", "甲^[已经写]|乙"],
+      ["<>", "^[|]"],
+    ]
+  ) equal(add_note(before), after);
+});
+
+Deno.test("titles are replaced outside of code, or added", () => {
+  equal(
+    setTitle("---\ntags: 学\n---\n\n```sh\n# no\n```\n# Old\n\n# B\n", "$& 新"),
+    "---\ntags: 学\n---\n\n```sh\n# no\n```\n# $& 新\n\n# B\n",
+  );
+  equal(
+    setTitle("---\ntags: 学\n---\n\n正文\n", "新"),
+    "---\ntags: 学\n---\n\n# 新\n\n正文\n",
+  );
+  equal(postPath("2026-09-04-ctm.md"), "/2026/09/04/ctm.html");
 });

@@ -1,6 +1,7 @@
 const {
   FuzzySuggestModal,
   ItemView,
+  MarkdownView,
   Modal,
   Notice,
   Plugin,
@@ -15,6 +16,7 @@ const {
 );
 const { execFile } = require("child_process");
 const fs = require("fs");
+const http = require("http");
 const path = require("path");
 
 const DRAFTS = "drafts";
@@ -107,6 +109,74 @@ function check(name, source) {
   };
 }
 
+/** Replaces the first level-one heading, or adds one at the top. */
+function setTitle(source, title) {
+  const matter = source.match(FRONT_MATTER)?.[0] ?? "";
+  const lines = source.slice(matter.length).split("\n");
+  let fence = "";
+  for (let i = 0; i < lines.length; i++) {
+    const mark = lines[i].match(/^(`{3,}|~{3,})/)?.[1];
+    if (fence) {
+      if (mark && mark.startsWith(fence)) fence = "";
+    } else if (mark) {
+      fence = mark;
+    } else if (/^# /.test(lines[i])) {
+      lines[i] = `# ${title}`;
+      return matter + lines.join("\n");
+    }
+  }
+  return `${matter}\n# ${title}\n\n${lines.join("\n").trimStart()}`;
+}
+
+/**
+ * Where a margin note goes in `line`, given the selected columns: what to put
+ * in front of the selection and behind it, and where the cursor ends up.
+ */
+function noteEdit(line, from, to) {
+  // Inside of a note already: leave it.
+  for (const it of line.matchAll(/\^\[[^\]]*\]/g)) {
+    const end = it.index + it[0].length;
+    if (from > it.index && to < end) return { cursor: end };
+  }
+  while (from < to && /\s/.test(line[from])) from++;
+  while (to > from && /\s/.test(line[to - 1])) to--;
+  const chosen = line.slice(from, to);
+  const marked = /^(\*\*|\*|`).+\1$/.test(chosen) || /^\[.*\)$/.test(chosen);
+  if (
+    chosen && line.slice(from - 2, from) === "**" && line.startsWith("**", to)
+  ) {
+    to += 2;
+    return { from: to, to, text: "^[]", cursor: to + 2 };
+  }
+  // The arrow on the site starts from emphasized words.
+  const text = chosen && !marked ? `**${chosen}**^[]` : `${chosen}^[]`;
+  return { from, to, text, cursor: from + text.length - 1 };
+}
+
+/** The address of a post on the site, from its file name. */
+function postPath(name) {
+  return `/${
+    name.replace(/\.md$/, "").replace(/^(\d+)-(\d+)-(\d+)-/, "$1/$2/$3/")
+  }.html`;
+}
+
+function submitOnEnter(el, action) {
+  el.addEventListener("keydown", (event) => {
+    if (
+      event.key === "Enter" && !event.isComposing &&
+      event.target.tagName === "INPUT"
+    ) {
+      event.preventDefault();
+      action();
+    }
+  });
+}
+
+/** Enter presses this button when the dialog opens. */
+function focusButton(button) {
+  setTimeout(() => button.buttonEl.focus(), 0);
+}
+
 /** A tag input, plus a button for every existing tag to toggle it. */
 function addTagField(parent, known, initial, onChange) {
   let value = initial;
@@ -142,29 +212,69 @@ function addTagField(parent, known, initial, onChange) {
   }
 }
 
-class EditTagsModal extends Modal {
-  constructor(plugin, post) {
+class PostInfoModal extends Modal {
+  constructor(plugin, file, source) {
     super(plugin.app);
     this.plugin = plugin;
-    this.post = post;
-    this.value = post.tags.join(", ");
+    this.file = file;
+    const matter = plugin.app.metadataCache.getFileCache(file)?.frontmatter;
+    this.before = {
+      title: check(file.name, source).title,
+      subtitle: `${matter?.subtitle ?? ""}`,
+      tags: plugin.posts().find((it) => it.file === file).tags.join(", "),
+    };
+    this.value = { ...this.before };
   }
 
   onOpen() {
-    this.titleEl.setText(`标签：${this.post.title}`);
+    const { contentEl, value } = this;
+    this.titleEl.setText("文章信息");
+    for (const [key, name] of [["title", "标题"], ["subtitle", "副标题"]]) {
+      new Setting(contentEl).setName(name).addText((text) => {
+        text.setValue(value[key]).onChange((v) => value[key] = v);
+        text.inputEl.style.width = "100%";
+      });
+    }
     addTagField(
-      this.contentEl,
+      contentEl,
       this.plugin.knownTags(),
-      this.value,
-      (v) => this.value = v,
+      value.tags,
+      (v) => value.tags = v,
     );
-    new Setting(this.contentEl).addButton((b) =>
-      b.setButtonText("保存").setCta().onClick(async () => {
-        this.close();
-        const tags = [...new Set(splitTags(this.value))];
-        await this.plugin.setTags([[this.post.file, tags]]);
-      })
+    new Setting(contentEl).addButton((b) =>
+      b.setButtonText("保存").setCta().onClick(() => this.save())
     );
+    submitOnEnter(contentEl, () => this.save());
+  }
+
+  async save() {
+    const { before, value, file } = this;
+    if (!value.title.trim()) {
+      new Notice("请填写标题");
+      return;
+    }
+    this.close();
+    try {
+      if (value.title !== before.title) {
+        await this.app.vault.process(
+          file,
+          (source) => setTitle(source, value.title.trim()),
+        );
+      }
+      if (value.subtitle !== before.subtitle || value.tags !== before.tags) {
+        await this.app.fileManager.processFrontMatter(file, (matter) => {
+          if (value.subtitle !== before.subtitle) {
+            matter.subtitle = value.subtitle.trim();
+          }
+          if (value.tags !== before.tags) {
+            matter.tags = [...new Set(splitTags(value.tags))];
+          }
+        });
+      }
+      new Notice("已保存");
+    } catch (error) {
+      new Notice(`保存失败：${error.message}`, 10000);
+    }
   }
 
   onClose() {
@@ -287,7 +397,7 @@ class PostsView extends ItemView {
       title.title = post.file.name;
       title.onclick = () =>
         this.app.workspace.getLeaf(false).openFile(post.file);
-      this.link(row, "标签", () => new EditTagsModal(this.plugin, post).open());
+      this.link(row, "编辑", () => this.plugin.editInfo(post.file));
     }
   }
 
@@ -328,15 +438,7 @@ class NewPostModal extends Modal {
     new Setting(contentEl).addButton((button) =>
       button.setButtonText("创建").setCta().onClick(() => this.submit())
     );
-    contentEl.addEventListener("keydown", (event) => {
-      if (
-        event.key === "Enter" && !event.isComposing &&
-        event.target.tagName === "INPUT"
-      ) {
-        event.preventDefault();
-        this.submit();
-      }
-    });
+    submitOnEnter(contentEl, () => this.submit());
   }
 
   async submit() {
@@ -400,12 +502,13 @@ class PublishModal extends Modal {
           this.plugin.discuss();
         })
       );
-      buttons.addButton((b) =>
+      buttons.addButton((b) => {
         b.setButtonText(isDraft ? "发布" : "更新").setCta().onClick(() => {
           this.close();
           this.plugin.publish(file);
-        })
-      );
+        });
+        focusButton(b);
+      });
     }
   }
 
@@ -888,10 +991,11 @@ class DiscussModal extends Modal {
         )
       );
     }
-    buttons.addButton((b) =>
+    buttons.addButton((b) => {
       b.setButtonText("开始讨论").setCta().setDisabled(!this.rows.length)
-        .onClick(() => this.start())
-    );
+        .onClick(() => this.start());
+      focusButton(b);
+    });
   }
 
   async start() {
@@ -963,7 +1067,7 @@ class DiscussModal extends Modal {
       b.setButtonText("返回").onClick(() => this.renderSetup())
     );
     if (speakers.some((it) => it.notes.length)) {
-      buttons.addButton((b) =>
+      buttons.addButton((b) => {
         b.setButtonText("写入文章").setCta().onClick(() => {
           const kept = speakers.map((it) => ({
             ...it,
@@ -974,8 +1078,9 @@ class DiscussModal extends Modal {
             return;
           }
           this.write(kept, "已写入 AI 边注");
-        })
-      );
+        });
+        focusButton(b);
+      });
     }
   }
 
@@ -1165,6 +1270,171 @@ class BlogSettings extends PluginSettingTab {
   }
 }
 
+/** Finds posts by title; Obsidian's own switcher only knows file names. */
+class PickPostModal extends FuzzySuggestModal {
+  constructor(plugin, posts, placeholder, onPick) {
+    super(plugin.app);
+    this.items = posts;
+    this.onPick = onPick;
+    this.setPlaceholder(placeholder);
+  }
+
+  getItems() {
+    return this.items;
+  }
+
+  getItemText({ title, draft, tags, file }) {
+    return [title, draft ? "草稿" : file.name.slice(0, 10), ...tags]
+      .join("  ·  ");
+  }
+
+  onChooseItem(post) {
+    this.onPick(post);
+  }
+}
+
+/** Every action with its shortcut. A single letter runs it from here. */
+class ActionsModal extends Modal {
+  constructor(plugin) {
+    super(plugin.app);
+    this.plugin = plugin;
+  }
+
+  onOpen() {
+    this.titleEl.setText("写作面板");
+    const { contentEl, plugin } = this;
+    contentEl.createEl("p", {
+      text: "在这里只按最后一个键就能执行，例如 N 新建文章。",
+    }).style.color = "var(--text-muted)";
+    const grid = contentEl.createDiv();
+    grid.style.cssText =
+      "display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:0 2em";
+    const run = (action) => {
+      this.close();
+      // Closing gives the focus back to the editor.
+      setTimeout(() => plugin.run(action), 50);
+    };
+    for (const action of plugin.actions) {
+      if (action.id === "actions") continue;
+      const row = grid.createEl("a");
+      row.style.cssText =
+        "display:flex;justify-content:space-between;padding:5px 0;color:inherit;text-decoration:none";
+      row.createSpan({ text: action.name });
+      row.createEl("kbd", { text: plugin.hotkey(action) || action.key });
+      row.onclick = () => run(action);
+    }
+    this.modalEl.tabIndex = -1;
+    setTimeout(() => this.modalEl.focus(), 0);
+    this.modalEl.addEventListener("keydown", (event) => {
+      if (event.metaKey || event.ctrlKey || event.altKey) return;
+      // By position, so that a Chinese input method does not matter.
+      const key = CODES[event.code] ?? event.code.replace(/^(?:Key|Digit)/, "");
+      const action = plugin.actions.find((it) => it.key === key);
+      if (!action) return;
+      event.preventDefault();
+      run(action);
+    });
+  }
+
+  onClose() {
+    this.contentEl.empty();
+  }
+}
+
+const CODES = { Slash: "/", Quote: "'" };
+
+const SITE = "https://gongjiyang.github.io";
+
+/**
+ * Shows one post, or a draft, exactly like the site does. Pages come from the
+ * site generator; styles and images straight from the repository.
+ */
+class Preview {
+  constructor(plugin) {
+    this.plugin = plugin;
+    this.pages = new Set(); // Open browser tabs, waiting for changes.
+  }
+
+  async open(file) {
+    this.file = file;
+    if (!this.server) {
+      const server = http.createServer((request, response) =>
+        this.respond(request, response).catch((error) => {
+          response.writeHead(500, {
+            "content-type": "text/plain;charset=utf-8",
+          });
+          response.end(`预览失败：\n${error.message}`);
+        })
+      );
+      await new Promise((resolve, reject) => {
+        server.once("error", reject);
+        server.listen(0, "127.0.0.1", resolve);
+      });
+      this.server = server;
+      this.host = `127.0.0.1:${server.address().port}`;
+    }
+    if (this.pages.size) {
+      this.reload();
+      new Notice("已在浏览器的预览页中更新");
+    } else {
+      window.open(`http://${this.host}/`);
+    }
+  }
+
+  async respond(request, response) {
+    // Drafts are private: do not answer other sites that point here.
+    if (request.headers.host !== this.host) {
+      response.writeHead(403).end();
+      return;
+    }
+    const { pathname } = new URL(request.url, `http://${this.host}`);
+    if (pathname === "/") {
+      const html = await this.plugin.deno([
+        "src/main.ts",
+        "render",
+        path.join(this.plugin.vault(), this.file.path),
+      ]);
+      response.writeHead(200, { "content-type": "text/html;charset=utf-8" });
+      response.end(
+        html + "<script>new EventSource('/changes').onmessage = () => " +
+          "location.reload()</script>",
+      );
+    } else if (pathname === "/changes") {
+      response.writeHead(200, { "content-type": "text/event-stream" });
+      response.write(":\n\n");
+      this.pages.add(response);
+      request.on("close", () => this.pages.delete(response));
+    } else if (/^\/(?:css|js|assets)\/|^\/favicon\.png$/.test(pathname)) {
+      // `URL` has already resolved any `..`, except encoded ones.
+      const root = path.join(this.plugin.repo(), "content");
+      const target = path.join(root, decodeURIComponent(pathname));
+      const type = {
+        ".css": "text/css",
+        ".js": "text/javascript",
+        ".svg": "image/svg+xml",
+      }[path.extname(target)];
+      if (!target.startsWith(root + path.sep) || !fs.existsSync(target)) {
+        response.writeHead(404).end();
+        return;
+      }
+      response.writeHead(200, type ? { "content-type": type } : {});
+      fs.createReadStream(target).on("error", () => response.destroy())
+        .pipe(response);
+    } else {
+      response.writeHead(302, { location: SITE + pathname }).end();
+    }
+  }
+
+  reload() {
+    for (const page of this.pages) page.write("data: changed\n\n");
+  }
+
+  close() {
+    for (const page of this.pages) page.end();
+    this.server?.close();
+  }
+}
+
 module.exports = class BlogPublisher extends Plugin {
   async onload() {
     this.settings = {
@@ -1172,17 +1442,53 @@ module.exports = class BlogPublisher extends Plugin {
       ...await this.loadData(),
     };
     this.addSettingTab(new BlogSettings(this));
-    const discuss = () => this.discuss();
-    this.addCommand({ id: "discuss", name: "请 AI 来讨论", callback: discuss });
-    const create = () => new NewPostModal(this).open();
-    const diary = () => this.openDiary();
-    this.addCommand({ id: "diary", name: "写今天的日记", callback: diary });
-    const publish = () => this.confirmPublish();
-    this.addCommand({ id: "new", name: "新建文章", callback: create });
-    this.addCommand({ id: "publish", name: "发布当前文章", callback: publish });
-    const show = () => this.showPosts();
+    const builtin = (id) => () => this.app.commands.executeCommandById(id);
+    // Every shortcut is ⌥⌘ plus `key`; Obsidian's settings can change them.
+    this.actions = [
+      ["diary", "写今天的日记", "J", () => this.openDiary()],
+      ["new", "新建文章", "N", () => new NewPostModal(this).open()],
+      ["open", "按标题打开文章", "O", () => this.pickPost()],
+      ["posts", "按标签查看文章", "L", () => this.showPosts()],
+      ["info", "改标题、副标题和标签", "E", () => this.editInfo()],
+      ["note", "插入边注", "B", (editor) => this.insertNote(editor), true],
+      [
+        "link",
+        "插入站内文章链接",
+        "K",
+        (editor) => this.insertLink(editor),
+        true,
+      ],
+      ["heading-2", "二级标题", "2", builtin("editor:set-heading-2"), true],
+      ["heading-3", "三级标题", "3", builtin("editor:set-heading-3"), true],
+      ["heading-0", "取消标题", "0", builtin("editor:set-heading-0"), true],
+      ["code", "代码块", "C", builtin("editor:insert-codeblock"), true],
+      ["quote", "引用", "'", builtin("editor:toggle-blockquote"), true],
+      ["zen", "专注写作（收起两侧）", "Z", () => this.toggleSides()],
+      ["preview", "预览网页", "R", () => this.openPreview()],
+      ["discuss", "请 AI 来讨论", "A", () => this.discuss()],
+      ["publish", "发布当前文章", "P", () => this.confirmPublish()],
+      ["actions", "打开写作面板", "/", () => new ActionsModal(this).open()],
+    ].map(([id, name, key, action, edits]) => ({
+      id,
+      name,
+      key,
+      action,
+      edits,
+    }));
+    for (const it of this.actions) {
+      this.addCommand({
+        id: it.id,
+        name: it.name,
+        hotkeys: [{ modifiers: ["Mod", "Alt"], key: it.key }],
+        callback: () => this.run(it),
+      });
+    }
+    this.preview = new Preview(this);
+    this.registerEvent(this.app.vault.on("modify", (file) => {
+      if (file === this.preview.file) this.preview.reload();
+    }));
+    this.register(() => this.preview.close());
     this.registerView(VIEW, (leaf) => new PostsView(leaf, this));
-    this.addCommand({ id: "posts", name: "按标签查看文章", callback: show });
     const refresh = debounce(() => {
       for (const leaf of this.app.workspace.getLeavesOfType(VIEW)) {
         if (leaf.view instanceof PostsView) leaf.view.render();
@@ -1195,24 +1501,55 @@ module.exports = class BlogPublisher extends Plugin {
       this.registerEvent(this.app.vault.on("delete", refresh));
       refresh();
     });
-    this.addRibbonIcon("tags", "按标签查看文章", show);
-    this.addRibbonIcon("file-plus", "新建文章", create);
-    this.addRibbonIcon("calendar-plus", "写今天的日记", diary);
-    this.addRibbonIcon("upload", "发布当前文章", publish);
+    const action = (id) => this.actions.find((it) => it.id === id);
     for (
-      const [text, action] of [
-        ["☰ 文章", show],
-        ["＋ 新文章", create],
-        ["＋ 日记", diary],
-        ["✎ AI 讨论", discuss],
-        ["↑ 发布", publish],
+      const [icon, id] of [
+        ["tags", "posts"],
+        ["file-plus", "new"],
+        ["calendar-plus", "diary"],
+        ["upload", "publish"],
+      ]
+    ) this.addRibbonIcon(icon, action(id).name, () => this.run(action(id)));
+    for (
+      const [text, id] of [
+        ["☰ 文章", "posts"],
+        ["＋ 新文章", "new"],
+        ["＋ 日记", "diary"],
+        ["◉ 预览", "preview"],
+        ["✎ AI 讨论", "discuss"],
+        ["↑ 发布", "publish"],
+        ["⌘ 快捷键", "actions"],
       ]
     ) {
       const item = this.addStatusBarItem();
       item.setText(text);
       item.addClass("mod-clickable");
-      this.registerDomEvent(item, "click", action);
+      this.registerDomEvent(item, "click", () => this.run(action(id)));
+      // Shortcuts may be changed at any time.
+      this.registerDomEvent(item, "mouseenter", () => {
+        const hint = `${action(id).name} ${this.hotkey(action(id))}`.trim();
+        setTooltip(item, hint, { placement: "top" });
+      });
     }
+  }
+
+  async run({ action, edits }) {
+    const editor = this.app.workspace.activeEditor?.editor;
+    if (edits && !editor) {
+      new Notice("请先把光标放进一篇文章");
+      return;
+    }
+    try {
+      await action(editor);
+    } catch (error) {
+      new Notice(`出错了：${error.message}`, 10000);
+    }
+  }
+
+  /** The shortcut as the user has it now, like "⌥ ⌘ N". */
+  hotkey({ id }) {
+    return this.app.hotkeyManager
+      ?.printHotkeyForCommand?.(`${this.manifest.id}:${id}`) || "";
   }
 
   saveSettings() {
@@ -1298,10 +1635,103 @@ module.exports = class BlogPublisher extends Plugin {
     new DiscussModal(this, file, source).open();
   }
 
+  vault() {
+    return this.app.vault.adapter.getBasePath();
+  }
+
   /** The repository is wherever the `posts` symlink leads. */
   repo() {
-    const vault = this.app.vault.adapter.getBasePath();
-    return path.resolve(fs.realpathSync(path.join(vault, POSTS)), "../..");
+    return path.resolve(
+      fs.realpathSync(path.join(this.vault(), POSTS)),
+      "../..",
+    );
+  }
+
+  /** Output of a script in the repository. */
+  deno(args) {
+    const deno = ["/opt/homebrew/bin/deno", "/usr/local/bin/deno"]
+      .find((it) => fs.existsSync(it));
+    if (!deno) throw new Error("没有找到 deno");
+    return run(deno, ["run", "-A", ...args], {
+      cwd: this.repo(),
+      env: {
+        ...process.env,
+        PATH: `${path.dirname(deno)}:/usr/local/bin:/usr/bin:/bin`,
+        GIT_TERMINAL_PROMPT: "0",
+      },
+    });
+  }
+
+  pickPost() {
+    // Drafts first: those are the ones still being written.
+    const posts = this.posts().sort((a, b) => b.draft - a.draft);
+    new PickPostModal(
+      this,
+      posts,
+      "输入标题、标签或日期",
+      ({ file }) => this.app.workspace.getLeaf(false).openFile(file),
+    ).open();
+  }
+
+  insertLink(editor) {
+    const words = editor.getSelection();
+    new PickPostModal(
+      this,
+      this.posts().filter((it) => !it.draft),
+      "链接到哪篇文章？",
+      ({ title, file }) =>
+        editor.replaceSelection(`[${words || title}](${postPath(file.name)})`),
+    ).open();
+  }
+
+  insertNote(editor) {
+    const [from, to] = [editor.getCursor("from"), editor.getCursor("to")];
+    // Of a selection over several lines, only the last line gets the note.
+    const { line } = to;
+    const start = from.line === line ? from.ch : to.ch;
+    const edit = noteEdit(editor.getLine(line), start, to.ch);
+    if (edit.text) {
+      editor.replaceRange(
+        edit.text,
+        { line, ch: edit.from },
+        { line, ch: edit.to },
+      );
+    }
+    editor.setCursor({ line, ch: edit.cursor });
+    editor.focus();
+  }
+
+  toggleSides() {
+    const { leftSplit, rightSplit } = this.app.workspace;
+    const sides = [leftSplit, rightSplit];
+    const open = sides.filter((it) => !it.collapsed);
+    if (open.length) {
+      this.hidden = open;
+      open.forEach((it) => it.collapse());
+    } else {
+      (this.hidden ?? [leftSplit]).forEach((it) => it.expand());
+    }
+  }
+
+  async editInfo(file) {
+    file ??= await this.activePost();
+    if (!file) return;
+    new PostInfoModal(this, file, await this.app.vault.read(file)).open();
+  }
+
+  async openPreview() {
+    const file = await this.activePost();
+    if (file) await this.preview.open(file);
+  }
+
+  /** Opens a post with the cursor at its end. */
+  async openToWrite(file) {
+    const leaf = this.app.workspace.getLeaf(false);
+    await leaf.openFile(file, { state: { mode: "source" } });
+    if (!(leaf.view instanceof MarkdownView)) return;
+    const { editor } = leaf.view;
+    editor.setCursor({ line: editor.lastLine(), ch: Infinity });
+    editor.focus();
   }
 
   /** Posts and drafts, newest first. */
@@ -1375,7 +1805,7 @@ module.exports = class BlogPublisher extends Plugin {
       const file = [DRAFTS, POSTS]
         .map((it) => this.app.vault.getAbstractFileByPath(`${it}/${name}`))
         .find((it) => it instanceof TFile);
-      if (file) await this.app.workspace.getLeaf(false).openFile(file);
+      if (file) await this.openToWrite(file);
       else await this.createPost(title, "", DIARY);
     } catch (error) {
       new Notice(`创建失败：${error.message}`, 10000);
@@ -1385,7 +1815,7 @@ module.exports = class BlogPublisher extends Plugin {
   }
 
   async createPost(title, subtitle, tags) {
-    const drafts = path.join(this.app.vault.adapter.getBasePath(), DRAFTS);
+    const drafts = path.join(this.vault(), DRAFTS);
     const created = await run("/usr/bin/osascript", [
       "-l",
       "JavaScript",
@@ -1399,7 +1829,7 @@ module.exports = class BlogPublisher extends Plugin {
     for (let i = 0; i < 30; i++) {
       const file = this.app.vault.getAbstractFileByPath(name);
       if (file instanceof TFile) {
-        await this.app.workspace.getLeaf(false).openFile(file);
+        await this.openToWrite(file);
         return;
       }
       await new Promise((resolve) => setTimeout(resolve, 100));
@@ -1445,24 +1875,11 @@ module.exports = class BlogPublisher extends Plugin {
         }
         await this.app.fileManager.renameFile(file, target);
       }
-      const repo = this.repo();
-      const deno = ["/opt/homebrew/bin/deno", "/usr/local/bin/deno"]
-        .find((it) => fs.existsSync(it));
-      if (!deno) throw new Error("没有找到 deno");
-      const output = await run(deno, [
-        "run",
-        "-A",
+      const output = await this.deno([
         "tools/autopublish.ts",
         "--now",
         `content/posts/${file.name}`,
-      ], {
-        cwd: repo,
-        env: {
-          ...process.env,
-          PATH: `${path.dirname(deno)}:/usr/local/bin:/usr/bin:/bin`,
-          GIT_TERMINAL_PROMPT: "0",
-        },
-      });
+      ]);
       new Notice(
         output.includes("Published blog changes")
           ? "已发布，约 1～2 分钟后上线"
@@ -1481,7 +1898,10 @@ Object.assign(module.exports, {
   check,
   groupByTag,
   insertNotes,
+  noteEdit,
   parseNotes,
+  postPath,
   replaceTag,
+  setTitle,
   stripNotes,
 });
